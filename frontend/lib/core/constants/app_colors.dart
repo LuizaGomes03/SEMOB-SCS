@@ -7,12 +7,12 @@ class AppColors {
   static const Color primaryDark = Color(0xFF2B4370);
   static const Color primaryLight = Color(0xFFEBF1FA);
   static const Color background = Color(0xFFF5F7FA); // Fundo principal
-  static const Color card = Color(0xFFFFFFFF); // Fundo dos cards
+  static const Color card = Color(0xFFE2E8F0); // Cinza azulado dos cards
 
   // Textos
   static const Color textPrimary = Color(0xFF183B70); // Texto principal oficial
-  static const Color textSecondary = Color(0xFF667085); // Texto secundário oficial
-  static const Color textMuted = Color(0xFF98A2B3);
+  static const Color textSecondary = Color(0xFF475569); // Cinza azulado legível
+  static const Color textMuted = Color(0xFF64748B);
   static const Color textWhite = Color(0xFFFFFFFF);
 
   // Bordas e Divisores

@@ -26,8 +26,6 @@ class Breakpoints {
   static int getKpiColumnsForWidth(double width) {
     if (width < 600) return 1;
     if (width < 1024) return 2;
-    if (width < 1600) return 3;
-    if (width < tvMin) return 4;
-    return 5;
+    return 3;
   }
 }

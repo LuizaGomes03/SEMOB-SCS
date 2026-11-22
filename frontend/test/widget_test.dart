@@ -62,8 +62,8 @@ void main() {
     expect(AppColors.primary, const Color(0xFF3D5D9A));
     expect(AppColors.textPrimary, const Color(0xFF183B70));
     expect(AppColors.background, const Color(0xFFF5F7FA));
-    expect(AppColors.card, const Color(0xFFFFFFFF));
-    expect(AppColors.textSecondary, const Color(0xFF667085));
+    expect(AppColors.card, const Color(0xFFE2E8F0));
+    expect(AppColors.textSecondary, const Color(0xFF475569));
   });
 
   test('KPI grid uses readable column counts at target widths', () {
@@ -72,7 +72,7 @@ void main() {
     expect(Breakpoints.getKpiColumnsForWidth(768), 2);
     expect(Breakpoints.getKpiColumnsForWidth(1024), 3);
     expect(Breakpoints.getKpiColumnsForWidth(1366), 3);
-    expect(Breakpoints.getKpiColumnsForWidth(1920), 4);
-    expect(Breakpoints.getKpiColumnsForWidth(2560), 5);
+    expect(Breakpoints.getKpiColumnsForWidth(1920), 3);
+    expect(Breakpoints.getKpiColumnsForWidth(2560), 3);
   });
 }

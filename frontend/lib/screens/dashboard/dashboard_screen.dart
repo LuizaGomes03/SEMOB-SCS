@@ -225,8 +225,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
             : 28.0;
         final verticalPadding = width < 600 ? 12.0 : 16.0;
 
-        // A largura mínima preserva a leitura dos cards; em telas muito
-        // largas os cinco indicadores ocupam a mesma linha.
+        // Desktop e TV mantêm três colunas: a última linha é centralizada
+        // estruturalmente para equilibrar os cinco indicadores.
         final columns = Breakpoints.getKpiColumnsForWidth(width);
         final rows = (cards.length / columns).ceil();
         final spacing = width < 600
@@ -272,24 +272,43 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         );
 
-        Widget grade(double cardWidth, double cardHeight) => Wrap(
-          spacing: spacing,
-          runSpacing: spacing,
-          children: cards.map((card) {
-            return SizedBox(
-              width: cardWidth,
-              height: cardHeight,
-              child: _buildKpiCard(
-                card,
-                rotuloComparacao,
-                avisoPeriodo: avisoPeriodo,
-                avisoComparacao: avisoComparacao,
-                altura: cardHeight,
-                largura: cardWidth,
+        Widget grade(double cardWidth, double cardHeight) {
+          final linhas = <Widget>[];
+          for (var inicio = 0; inicio < cards.length; inicio += columns) {
+            final fim = (inicio + columns).clamp(0, cards.length);
+            final linha = cards.sublist(inicio, fim).map((card) {
+              return SizedBox(
+                width: cardWidth,
+                height: cardHeight,
+                child: _buildKpiCard(
+                  card,
+                  rotuloComparacao,
+                  avisoPeriodo: avisoPeriodo,
+                  avisoComparacao: avisoComparacao,
+                  altura: cardHeight,
+                  largura: cardWidth,
+                ),
+              );
+            }).toList();
+
+            linhas.add(
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < linha.length; i++) ...[
+                    if (i > 0) SizedBox(width: spacing),
+                    linha[i],
+                  ],
+                ],
               ),
             );
-          }).toList(),
-        );
+          }
+
+          return Column(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: linhas,
+          );
+        }
 
         final larguraUtil = width - horizontalPadding * 2;
         final cardWidth = (larguraUtil - ((columns - 1) * spacing)) / columns;
@@ -359,14 +378,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final variacao = item.semDados ? null : item.variacao;
     final serie = item.semDados ? null : item.serie;
 
-    // Tamanhos crescem com o card, para aproveitar a tela inteira.
-    final cardPadding = (altura * 0.08).clamp(14.0, 24.0);
-    final titleSize = (altura * 0.065).clamp(13.0, 20.0);
-    final valueSize = (altura * 0.2).clamp(32.0, 76.0);
-    final detailSize = (altura * 0.06).clamp(13.0, 19.0);
-    final variationSize = (altura * 0.12).clamp(18.0, 40.0);
+    // Em telas de TV, os cards crescem e a tipografia acompanha a distância
+    // de visualização, sem deixar os conteúdos concentrados no canto.
+    final tvScale = (altura / 300).clamp(1.0, 2.4);
+    final cardPadding = (14.0 * tvScale).clamp(14.0, 34.0);
+    final titleSize = (16.0 * tvScale).clamp(13.0, 34.0);
+    final valueSize = (56.0 * tvScale).clamp(32.0, 134.0);
+    final detailSize = (15.0 * tvScale).clamp(13.0, 32.0);
+    final variationSize = (30.0 * tvScale).clamp(18.0, 72.0);
     final comparacaoSize = (variationSize * 0.55).clamp(13.0, 22.0);
-    final avisoSize = (altura * 0.055).clamp(11.0, 14.0);
+    final avisoSize = (13.0 * tvScale).clamp(11.0, 25.0);
 
     // Sem variação não há comparação para explicar. O aviso do período continua:
     // ele fala do número do cartão, não da variação.
@@ -393,17 +414,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
             padding: EdgeInsets.all(cardPadding),
             // Mesmo visual para todos os cards.
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppColors.card,
               borderRadius: BorderRadius.circular(18),
               border: Border.all(
-                color: AppColors.primary.withValues(alpha: 0.15),
-                width: 1.5,
+                color: AppColors.primary.withValues(alpha: 0.28),
+                width: 1.8,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
+                  color: AppColors.primary.withValues(alpha: 0.16),
+                  blurRadius: 16,
+                  spreadRadius: 1,
+                  offset: const Offset(0, 5),
                 ),
               ],
             ),

@@ -414,6 +414,8 @@ class _SemobAppState extends State<SemobApp> {
 }
 
 class _InstitutionalHeader extends StatelessWidget {
+  static const _headerButtonColor = Color(0xFF5273B0);
+
   final bool showHomeControls;
   final String selectedPeriod;
   final String customPeriodLabel;
@@ -442,7 +444,13 @@ class _InstitutionalHeader extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      constraints: const BoxConstraints(minHeight: 82),
+      constraints: BoxConstraints(
+        minHeight: screenWidth >= 2200
+            ? 116
+            : screenWidth >= 1600
+            ? 96
+            : 82,
+      ),
       padding: EdgeInsets.symmetric(
         horizontal: screenWidth < 600 ? 12 : (screenWidth < 1000 ? 16 : 24),
         vertical: 12,
@@ -468,7 +476,10 @@ class _InstitutionalHeader extends StatelessWidget {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              _buildLogo(alturaImagem: 52, larguraMaxima: 360),
+              _buildLogo(
+                alturaImagem: screenWidth >= 2200 ? 78 : 68,
+                larguraMaxima: screenWidth >= 2200 ? 540 : 470,
+              ),
               const SizedBox(width: 24),
               Container(
                 width: 1,
@@ -495,6 +506,11 @@ class _InstitutionalHeader extends StatelessWidget {
     required double alturaImagem,
     required double larguraMaxima,
   }) {
+    const recorteLargura = 434.0;
+    const recorteAltura = 66.0;
+    final larguraInterna = larguraMaxima - alturaImagem * 0.5;
+    final escala = larguraInterna / recorteLargura;
+
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: larguraMaxima),
       child: Container(
@@ -506,39 +522,45 @@ class _InstitutionalHeader extends StatelessWidget {
           color: Colors.white,
           borderRadius: BorderRadius.circular(10),
         ),
-        child: Image.asset(
-          'assets/images/logo_semob_scs.png',
-          height: alturaImagem,
-          fit: BoxFit.contain,
-          alignment: Alignment.centerLeft,
-          filterQuality: FilterQuality.high,
-          errorBuilder: (_, _, _) {
-            return Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.account_balance,
-                  color: const Color(0xFF3D5D9A),
-                  size: alturaImagem * 0.65,
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  'SEMOB-SCS',
-                  style: TextStyle(
-                    color: const Color(0xFF3D5D9A),
-                    fontWeight: FontWeight.w800,
-                    fontSize: alturaImagem * 0.35,
-                  ),
-                ),
-              ],
-            );
-          },
+        child: ClipRect(
+          child: Image.asset(
+            'assets/images/logo_semob_scs.png',
+            width: larguraInterna,
+            height: recorteAltura * escala,
+            fit: BoxFit.cover,
+            alignment: Alignment.center,
+            filterQuality: FilterQuality.high,
+          ),
         ),
       ),
     );
   }
 
   Widget _buildControls(BuildContext context, {bool compact = false}) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final controlHeight = screenWidth >= 2200
+        ? 62.0
+        : screenWidth >= 1600
+        ? 54.0
+        : 42.0;
+    final actionWidth = screenWidth >= 2200
+        ? 168.0
+        : screenWidth >= 1600
+        ? 148.0
+        : compact
+        ? 132.0
+        : 122.0;
+    final iconSize = screenWidth >= 2200
+        ? 32.0
+        : screenWidth >= 1600
+        ? 26.0
+        : 18.0;
+    final labelSize = screenWidth >= 2200
+        ? 23.0
+        : screenWidth >= 1600
+        ? 18.0
+        : 14.0;
+
     return Wrap(
       spacing: compact ? 8 : 10,
       runSpacing: 8,
@@ -550,20 +572,24 @@ class _InstitutionalHeader extends StatelessWidget {
           onPressed: onRefresh,
           icon: isRefreshing
               ? const SizedBox(
-                  width: 17,
-                  height: 17,
+                  width: 20,
+                  height: 20,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
                     color: Colors.white,
                   ),
                 )
-              : const Icon(Icons.refresh_rounded, size: 18),
-          label: const Text('Atualizar'),
+              : Icon(Icons.refresh_rounded, size: iconSize),
+          label: Text(
+            'Atualizar',
+            style: TextStyle(fontSize: labelSize, fontWeight: FontWeight.w800),
+          ),
           style: OutlinedButton.styleFrom(
+            backgroundColor: _headerButtonColor,
             foregroundColor: Colors.white,
-            side: BorderSide(color: Colors.white.withValues(alpha: 0.75)),
-            minimumSize: Size(compact ? 132 : 122, 42),
-            fixedSize: Size(compact ? 132 : 122, 42),
+            side: const BorderSide(color: Colors.white, width: 1.2),
+            minimumSize: Size(actionWidth, controlHeight),
+            fixedSize: Size(actionWidth, controlHeight),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
             ),
@@ -571,13 +597,17 @@ class _InstitutionalHeader extends StatelessWidget {
         ),
         OutlinedButton.icon(
           onPressed: onOpenReport,
-          icon: const Icon(Icons.description_outlined, size: 18),
-          label: const Text('Relatório'),
+          icon: Icon(Icons.description_outlined, size: iconSize),
+          label: Text(
+            'Relatório',
+            style: TextStyle(fontSize: labelSize, fontWeight: FontWeight.w800),
+          ),
           style: OutlinedButton.styleFrom(
+            backgroundColor: _headerButtonColor,
             foregroundColor: Colors.white,
-            side: BorderSide(color: Colors.white.withValues(alpha: 0.75)),
-            minimumSize: Size(compact ? 132 : 122, 42),
-            fixedSize: Size(compact ? 132 : 122, 42),
+            side: const BorderSide(color: Colors.white, width: 1.2),
+            minimumSize: Size(actionWidth, controlHeight),
+            fixedSize: Size(actionWidth, controlHeight),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
             ),
@@ -624,7 +654,7 @@ class _InstitutionalHeader extends StatelessWidget {
 
   Widget _buildCompactHeader(BuildContext context, double screenWidth) {
     // Logo um pouco menor no celular, média no tablet/notebook pequeno.
-    final alturaLogo = screenWidth < 600 ? 36.0 : 46.0;
+    final alturaLogo = screenWidth < 600 ? 52.0 : 62.0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -636,7 +666,7 @@ class _InstitutionalHeader extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: _buildLogo(
                   alturaImagem: alturaLogo,
-                  larguraMaxima: screenWidth < 600 ? 240 : 320,
+                  larguraMaxima: screenWidth < 600 ? 310 : 410,
                 ),
               ),
             ),
@@ -672,7 +702,11 @@ class _InstitutionalHeader extends StatelessWidget {
     ];
 
     final screenWidth = MediaQuery.sizeOf(context).width;
-    final optionWidth = screenWidth < 360
+    final optionWidth = screenWidth >= 2200
+        ? 190.0
+        : screenWidth >= 1600
+        ? 150.0
+        : screenWidth < 360
         ? 66.0
         : screenWidth < 430
         ? 74.0
@@ -682,13 +716,29 @@ class _InstitutionalHeader extends StatelessWidget {
         ? 92.0
         : 108.0;
 
+    final controlHeight = screenWidth >= 2200
+        ? 82.0
+        : screenWidth >= 1600
+        ? 66.0
+        : 42.0;
+    final optionHeight = controlHeight - 6;
+    final fontSize = screenWidth >= 2200
+        ? 17.0
+        : screenWidth >= 1600
+        ? 15.0
+        : screenWidth < 360
+        ? 11.5
+        : 12.5;
+
     return Container(
-      height: 42,
+      height: controlHeight,
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.13),
+        color: _headerButtonColor,
         borderRadius: BorderRadius.circular(11),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+        border: const Border.fromBorderSide(
+          BorderSide(color: Colors.white, width: 1.2),
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -706,11 +756,14 @@ class _InstitutionalHeader extends StatelessWidget {
             },
             child: Container(
               width: optionWidth,
-              height: 36,
+              height: optionHeight,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: selected ? Colors.white : Colors.transparent,
+                color: selected ? Colors.white : _headerButtonColor,
                 borderRadius: BorderRadius.circular(8),
+                border: selected
+                    ? null
+                    : Border.all(color: Colors.white.withValues(alpha: 0.25)),
               ),
               child: Text(
                 selected && option.$1 == 'personalizado'
@@ -721,8 +774,8 @@ class _InstitutionalHeader extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: selected ? const Color(0xFF3D5D9A) : Colors.white,
-                  fontSize: screenWidth < 360 ? 11.5 : 12.5,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  fontSize: fontSize,
+                  fontWeight: selected ? FontWeight.w900 : FontWeight.w800,
                 ),
               ),
             ),
