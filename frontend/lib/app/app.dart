@@ -332,8 +332,8 @@ class _SemobAppState extends State<SemobApp> {
         final margem = width < 600
             ? 14.0
             : width < 1000
-                ? 22.0
-                : 28.0;
+            ? 22.0
+            : 28.0;
         final fonte = width < 600 ? 13.0 : 15.0;
 
         return Padding(
@@ -341,10 +341,7 @@ class _SemobAppState extends State<SemobApp> {
           child: Align(
             alignment: Alignment.centerRight,
             child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 7,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(18),
@@ -565,8 +562,8 @@ class _InstitutionalHeader extends StatelessWidget {
           style: OutlinedButton.styleFrom(
             foregroundColor: Colors.white,
             side: BorderSide(color: Colors.white.withValues(alpha: 0.75)),
-            minimumSize: Size(compact ? 112 : 122, 42),
-            fixedSize: Size(compact ? 112 : 122, 42),
+            minimumSize: Size(compact ? 132 : 122, 42),
+            fixedSize: Size(compact ? 132 : 122, 42),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
             ),
@@ -579,8 +576,8 @@ class _InstitutionalHeader extends StatelessWidget {
           style: OutlinedButton.styleFrom(
             foregroundColor: Colors.white,
             side: BorderSide(color: Colors.white.withValues(alpha: 0.75)),
-            minimumSize: Size(compact ? 112 : 122, 42),
-            fixedSize: Size(compact ? 112 : 122, 42),
+            minimumSize: Size(compact ? 132 : 122, 42),
+            fixedSize: Size(compact ? 132 : 122, 42),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
             ),
@@ -678,12 +675,12 @@ class _InstitutionalHeader extends StatelessWidget {
     final optionWidth = screenWidth < 360
         ? 66.0
         : screenWidth < 430
-            ? 74.0
-            : screenWidth < 600
-                ? 82.0
-                : screenWidth < 900
-                    ? 92.0
-                    : 108.0;
+        ? 74.0
+        : screenWidth < 600
+        ? 82.0
+        : screenWidth < 900
+        ? 92.0
+        : 108.0;
 
     return Container(
       height: 42,
@@ -719,12 +716,12 @@ class _InstitutionalHeader extends StatelessWidget {
                 selected && option.$1 == 'personalizado'
                     ? customPeriodLabel
                     : option.$2,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                maxLines: 2,
+                softWrap: true,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: selected ? const Color(0xFF3D5D9A) : Colors.white,
-                  fontSize: 12.5,
+                  fontSize: screenWidth < 360 ? 11.5 : 12.5,
                   fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                 ),
               ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../core/responsive/breakpoints.dart';
 import '../../core/utils/feriados.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/periodo.dart';
@@ -111,7 +112,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     List<double>? serie,
   }) {
     final limiar = _limiaresAnomalia[type];
-    final isAnomaly = !semDados &&
+    final isAnomaly =
+        !semDados &&
         variacao != null &&
         limiar != null &&
         variacao.abs() >= limiar;
@@ -219,18 +221,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
         final horizontalPadding = width < 600
             ? 14.0
             : width < 1000
-                ? 22.0
-                : 28.0;
+            ? 22.0
+            : 28.0;
         final verticalPadding = width < 600 ? 12.0 : 16.0;
 
-        // Desktop/TV: 3 colunas; telas médias: 2; celular: 1.
-        final columns = width < 520
-            ? 1
-            : width >= 1200
-                ? 3
-                : 2;
+        // A largura mínima preserva a leitura dos cards; em telas muito
+        // largas os cinco indicadores ocupam a mesma linha.
+        final columns = Breakpoints.getKpiColumnsForWidth(width);
         final rows = (cards.length / columns).ceil();
-        final spacing = width < 600 ? 12.0 : 16.0;
+        final spacing = width < 600
+            ? 12.0
+            : width < 1200
+            ? 16.0
+            : 20.0;
 
         // Sem título nem "Período" aqui: a data já aparece no selo
         // "Dados de referência" do topo, e o espaço vai todo para os cards.
@@ -249,8 +252,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
             child: const Row(
               children: [
-                Icon(Icons.touch_app_outlined,
-                    color: AppColors.primary, size: 20),
+                Icon(
+                  Icons.touch_app_outlined,
+                  color: AppColors.primary,
+                  size: 20,
+                ),
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -267,37 +273,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
         );
 
         Widget grade(double cardWidth, double cardHeight) => Wrap(
-              spacing: spacing,
-              runSpacing: spacing,
-              children: cards.map((card) {
-                return SizedBox(
-                  width: cardWidth,
-                  height: cardHeight,
-                  child: _buildKpiCard(
-                    card,
-                    rotuloComparacao,
-                    avisoPeriodo: avisoPeriodo,
-                    avisoComparacao: avisoComparacao,
-                    altura: cardHeight,
-                    largura: cardWidth,
-                  ),
-                );
-              }).toList(),
+          spacing: spacing,
+          runSpacing: spacing,
+          children: cards.map((card) {
+            return SizedBox(
+              width: cardWidth,
+              height: cardHeight,
+              child: _buildKpiCard(
+                card,
+                rotuloComparacao,
+                avisoPeriodo: avisoPeriodo,
+                avisoComparacao: avisoComparacao,
+                altura: cardHeight,
+                largura: cardWidth,
+              ),
             );
+          }).toList(),
+        );
 
         final larguraUtil = width - horizontalPadding * 2;
-        final cardWidth =
-            (larguraUtil - ((columns - 1) * spacing)) / columns;
+        final cardWidth = (larguraUtil - ((columns - 1) * spacing)) / columns;
 
         // Modo "tela única": os cards dividem a altura disponível, sem rolagem.
         // Estimativa da altura da dica para saber se cabe antes de montar.
         final alturaFixa = 16 + 44;
-        final alturaGrade = viewport.maxHeight -
-            verticalPadding * 2 -
-            alturaFixa;
-        final alturaCardTelaUnica =
-            (alturaGrade - (rows - 1) * spacing) / rows;
-        final cabeNaTela = viewport.hasBoundedHeight &&
+        final alturaGrade =
+            viewport.maxHeight - verticalPadding * 2 - alturaFixa;
+        final alturaCardTelaUnica = (alturaGrade - (rows - 1) * spacing) / rows;
+        final cabeNaTela =
+            viewport.hasBoundedHeight &&
             columns > 1 &&
             alturaCardTelaUnica >= _alturaMinimaCard;
 
@@ -313,8 +317,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 Expanded(
                   child: LayoutBuilder(
                     builder: (context, area) {
-                      final h =
-                          (area.maxHeight - (rows - 1) * spacing) / rows;
+                      final h = (area.maxHeight - (rows - 1) * spacing) / rows;
                       return grade(cardWidth, h);
                     },
                   ),
@@ -359,7 +362,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // Tamanhos crescem com o card, para aproveitar a tela inteira.
     final cardPadding = (altura * 0.08).clamp(14.0, 24.0);
     final titleSize = (altura * 0.065).clamp(13.0, 20.0);
-    final valueSize = (altura * 0.2).clamp(30.0, 64.0);
+    final valueSize = (altura * 0.2).clamp(32.0, 76.0);
     final detailSize = (altura * 0.06).clamp(13.0, 19.0);
     final variationSize = (altura * 0.12).clamp(18.0, 40.0);
     final comparacaoSize = (variationSize * 0.55).clamp(13.0, 22.0);
@@ -367,14 +370,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     // Sem variação não há comparação para explicar. O aviso do período continua:
     // ele fala do número do cartão, não da variação.
-    final avisos = [
-      ?avisoPeriodo,
-      if (variacao != null) ?avisoComparacao,
-    ];
+    final avisos = [?avisoPeriodo, if (variacao != null) ?avisoComparacao];
 
     // Variação: verde quando positiva, vermelha quando negativa.
-    final corVariacao =
-        variacao == null ? AppColors.textMuted : _corVariacao(variacao);
+    final corVariacao = variacao == null
+        ? AppColors.textMuted
+        : _corVariacao(variacao);
 
     return Semantics(
       button: true,
@@ -421,8 +422,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     Expanded(
                       child: Text(
                         item.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        maxLines: 2,
+                        softWrap: true,
                         style: TextStyle(
                           fontSize: titleSize,
                           color: AppColors.textSecondary,
@@ -485,9 +486,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 if (avisos.isEmpty)
                   const Spacer()
                 else
-                  Expanded(
-                    child: _avisoDoCard(avisos.join('. '), avisoSize),
-                  ),
+                  Expanded(child: _avisoDoCard(avisos.join('. '), avisoSize)),
 
                 // Minigráfico opcional (precisa de série diária vinda da API).
                 if (serie != null && serie.length > 1) ...[
@@ -516,8 +515,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           variacao > 0
                               ? Icons.trending_up
                               : variacao < 0
-                                  ? Icons.trending_down
-                                  : Icons.trending_flat,
+                              ? Icons.trending_down
+                              : Icons.trending_flat,
                           size: variationSize * 1.1,
                           color: corVariacao,
                         ),
@@ -627,9 +626,9 @@ class _SparklinePainter extends CustomPainter {
     final passo = size.width / (valores.length - 1);
 
     Offset ponto(int i) => Offset(
-          i * passo,
-          margem + altura - ((valores[i] - minV) / amplitude) * altura,
-        );
+      i * passo,
+      margem + altura - ((valores[i] - minV) / amplitude) * altura,
+    );
 
     final path = Path()..moveTo(ponto(0).dx, ponto(0).dy);
     for (var i = 1; i < valores.length; i++) {

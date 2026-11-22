@@ -9,14 +9,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:semob_scs/app/app.dart';
 import 'package:semob_scs/core/constants/app_colors.dart';
+import 'package:semob_scs/core/responsive/breakpoints.dart';
 
 void main() {
-  testWidgets('SemobApp smoke test on default viewport', (WidgetTester tester) async {
+  testWidgets('SemobApp smoke test on default viewport', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(const SemobApp());
     expect(find.byType(SemobApp), findsOneWidget);
   });
 
-  testWidgets('SemobApp renders cleanly on Desktop resolution (1440x900)', (WidgetTester tester) async {
+  testWidgets('SemobApp renders cleanly on Desktop resolution (1440x900)', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
@@ -27,7 +32,9 @@ void main() {
     expect(find.byType(SemobApp), findsOneWidget);
   });
 
-  testWidgets('SemobApp renders cleanly on Tablet resolution (820x1180)', (WidgetTester tester) async {
+  testWidgets('SemobApp renders cleanly on Tablet resolution (820x1180)', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(820, 1180);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
@@ -38,7 +45,9 @@ void main() {
     expect(find.byType(SemobApp), findsOneWidget);
   });
 
-  testWidgets('SemobApp renders cleanly on Mobile resolution (390x844)', (WidgetTester tester) async {
+  testWidgets('SemobApp renders cleanly on Mobile resolution (390x844)', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
@@ -55,5 +64,15 @@ void main() {
     expect(AppColors.background, const Color(0xFFF5F7FA));
     expect(AppColors.card, const Color(0xFFFFFFFF));
     expect(AppColors.textSecondary, const Color(0xFF667085));
+  });
+
+  test('KPI grid uses readable column counts at target widths', () {
+    expect(Breakpoints.getKpiColumnsForWidth(320), 1);
+    expect(Breakpoints.getKpiColumnsForWidth(430), 1);
+    expect(Breakpoints.getKpiColumnsForWidth(768), 2);
+    expect(Breakpoints.getKpiColumnsForWidth(1024), 3);
+    expect(Breakpoints.getKpiColumnsForWidth(1366), 3);
+    expect(Breakpoints.getKpiColumnsForWidth(1920), 4);
+    expect(Breakpoints.getKpiColumnsForWidth(2560), 5);
   });
 }
