@@ -1,4 +1,3 @@
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -6,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 
 import '../../core/constants/app_colors.dart';
+import '../../core/responsive/breakpoints.dart';
 import '../../core/utils/dia.dart';
 import '../../core/utils/feriados.dart';
 import '../../core/utils/formatters.dart';
@@ -28,12 +28,7 @@ enum InvestigationType {
   financeiro,
 }
 
-enum _ChartType {
-  automatico,
-  linha,
-  barras,
-  pizza,
-}
+enum _ChartType { automatico, linha, barras, pizza }
 
 class DetalhesScreen extends StatefulWidget {
   final OperacaoApi api;
@@ -249,17 +244,18 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
     final tipoDia = _tipoDia;
 
     if (inicio == fim) {
-      final temPorHora = type == InvestigationType.quilometragem ||
+      final temPorHora =
+          type == InvestigationType.quilometragem ||
           type == InvestigationType.viagens;
       _serie = temPorHora
           ? widget.api
-              .porHora(
-                dataInicio: inicio,
-                dataFim: fim,
-                linha: linha,
-                dias: dias,
-              )
-              .then((dados) => _seriePorHora(type, dados))
+                .porHora(
+                  dataInicio: inicio,
+                  dataFim: fim,
+                  linha: linha,
+                  dias: dias,
+                )
+                .then((dados) => _seriePorHora(type, dados))
           : null;
     } else {
       _serie = widget.api
@@ -313,15 +309,18 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
     final dias = tipoDia != null
         ? diasDoTipo(inicio, fim, tipoDia)
         : [
-            for (var d = inicio;
-                !d.isAfter(fim);
-                d = DateTime(d.year, d.month, d.day + 1))
+            for (
+              var d = inicio;
+              !d.isAfter(fim);
+              d = DateTime(d.year, d.month, d.day + 1)
+            )
               d,
           ];
 
     return _SerieGrafico(
       valores: [
-        for (final d in dias) _metrica(type, porDia[formatarDia(d)])?.toDouble(),
+        for (final d in dias)
+          _metrica(type, porDia[formatarDia(d)])?.toDouble(),
       ],
       rotulos: [for (final d in dias) _formatDate(d)],
       feriados: [for (final d in dias) feriado(d)],
@@ -349,53 +348,56 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
 
     final config = _getConfig(type);
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final padding = constraints.maxWidth < 700 ? 16.0 : 30.0;
+    return Breakpoints.withLargeScreenTextScale(
+      context,
+      LayoutBuilder(
+        builder: (context, constraints) {
+          final padding = constraints.maxWidth < 700 ? 16.0 : 30.0;
 
-        return SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(padding, 26, padding, 40),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              OutlinedButton.icon(
-                onPressed: widget.onBack,
-                icon: const Icon(Icons.arrow_back_rounded, size: 18),
-                label: const Text('Voltar ao Dashboard'),
-              ),
-              const SizedBox(height: 24),
-              _buildTitle(config),
-              const SizedBox(height: 24),
-              // Voltar, título e filtros ficam fora do FutureBuilder: carregando
-              // ou com erro, o usuário sempre consegue voltar ou trocar o filtro
-              // (por exemplo, desligar um filtro que deixou o período vazio).
-              _buildFilters(),
-              const SizedBox(height: 20),
-              if (_semDiasNoFiltro)
-                _buildSemDiasNoFiltro()
-              else
-                FutureBuilder<Indicadores>(
-                  future: _indicadores,
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState != ConnectionState.done) {
-                      return const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 60),
-                        child: Center(child: CircularProgressIndicator()),
-                      );
-                    }
-                    if (snapshot.hasError) {
-                      return ErroCarregamento(
-                        mensagem: snapshot.error.toString(),
-                        onTentarNovamente: () => setState(_buscar),
-                      );
-                    }
-                    return _buildConteudo(config, type, snapshot.data!);
-                  },
+          return SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(padding, 26, padding, 40),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: widget.onBack,
+                  icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                  label: const Text('Voltar ao Dashboard'),
                 ),
-            ],
-          ),
-        );
-      },
+                const SizedBox(height: 24),
+                _buildTitle(config),
+                const SizedBox(height: 24),
+                // Voltar, título e filtros ficam fora do FutureBuilder: carregando
+                // ou com erro, o usuário sempre consegue voltar ou trocar o filtro
+                // (por exemplo, desligar um filtro que deixou o período vazio).
+                _buildFilters(),
+                const SizedBox(height: 20),
+                if (_semDiasNoFiltro)
+                  _buildSemDiasNoFiltro()
+                else
+                  FutureBuilder<Indicadores>(
+                    future: _indicadores,
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState != ConnectionState.done) {
+                        return const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 60),
+                          child: Center(child: CircularProgressIndicator()),
+                        );
+                      }
+                      if (snapshot.hasError) {
+                        return ErroCarregamento(
+                          mensagem: snapshot.error.toString(),
+                          onTentarNovamente: () => setState(_buscar),
+                        );
+                      }
+                      return _buildConteudo(config, type, snapshot.data!);
+                    },
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -450,11 +452,10 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
           const SizedBox(height: 20),
         ],
         if (type == InvestigationType.pagantes ||
-            type == InvestigationType.gratuidades)
-          ...[
-            _buildPassengerComposition(dados),
-            const SizedBox(height: 20),
-          ],
+            type == InvestigationType.gratuidades) ...[
+          _buildPassengerComposition(dados),
+          const SizedBox(height: 20),
+        ],
         if (_temPorLinha) _buildByLine(type),
       ],
     );
@@ -477,28 +478,28 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
   // Os textos ficam na tela, e não no enum TipoDia: o enum é regra de negócio
   // (core/utils), e as palavras são decisão de interface desta tela.
   static String _rotuloBotaoDia(TipoDia tipo) => switch (tipo) {
-        TipoDia.util => 'Dia útil',
-        TipoDia.sabado => 'Sábado',
-        TipoDia.domingoFeriado => 'Domingo e feriado',
-      };
+    TipoDia.util => 'Dia útil',
+    TipoDia.sabado => 'Sábado',
+    TipoDia.domingoFeriado => 'Domingo e feriado',
+  };
 
   static IconData _iconeDia(TipoDia tipo) => switch (tipo) {
-        TipoDia.util => Icons.work_outline, // pasta de trabalho
-        TipoDia.sabado => Icons.weekend_outlined, // sofá
-        TipoDia.domingoFeriado => Icons.celebration_outlined, // festa
-      };
+    TipoDia.util => Icons.work_outline, // pasta de trabalho
+    TipoDia.sabado => Icons.weekend_outlined, // sofá
+    TipoDia.domingoFeriado => Icons.celebration_outlined, // festa
+  };
 
   static String _rotuloFiltroDia(TipoDia tipo) => switch (tipo) {
-        TipoDia.util => 'só dias úteis',
-        TipoDia.sabado => 'só sábados',
-        TipoDia.domingoFeriado => 'só domingos e feriados',
-      };
+    TipoDia.util => 'só dias úteis',
+    TipoDia.sabado => 'só sábados',
+    TipoDia.domingoFeriado => 'só domingos e feriados',
+  };
 
   static String _nenhumDia(TipoDia tipo) => switch (tipo) {
-        TipoDia.util => 'Nenhum dia do período é dia útil.',
-        TipoDia.sabado => 'Nenhum dia do período é sábado.',
-        TipoDia.domingoFeriado => 'Nenhum dia do período é domingo ou feriado.',
-      };
+    TipoDia.util => 'Nenhum dia do período é dia útil.',
+    TipoDia.sabado => 'Nenhum dia do período é sábado.',
+    TipoDia.domingoFeriado => 'Nenhum dia do período é domingo ou feriado.',
+  };
 
   /// Fica no lugar do número principal, do gráfico e das seções.
   Widget _buildSemDiasNoFiltro() {
@@ -549,10 +550,7 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
             children: [
               const Text(
                 'Investigação do Indicador',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: AppColors.textSecondary,
-                ),
+                style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
               ),
               const SizedBox(height: 4),
               Text(
@@ -601,28 +599,50 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
         spacing: 8,
         runSpacing: 8,
         children: [
-          _filter('Diário', Icons.today_outlined,
-              selected: _periodFilter == 'Diário'),
-          _filter('Semanal', Icons.date_range_outlined,
-              selected: _periodFilter == 'Semanal'),
-          _filter('Quinzenal', Icons.calendar_view_week_outlined,
-              selected: _periodFilter == 'Quinzenal'),
-          _filter('Mensal', Icons.calendar_month_outlined,
-              selected: _periodFilter == 'Mensal'),
-          _filter('Selecionar período', Icons.calendar_today_outlined,
-              selected: _periodFilter == 'Personalizado'),
+          _filter(
+            'Diário',
+            Icons.today_outlined,
+            selected: _periodFilter == 'Diário',
+          ),
+          _filter(
+            'Semanal',
+            Icons.date_range_outlined,
+            selected: _periodFilter == 'Semanal',
+          ),
+          _filter(
+            'Quinzenal',
+            Icons.calendar_view_week_outlined,
+            selected: _periodFilter == 'Quinzenal',
+          ),
+          _filter(
+            'Mensal',
+            Icons.calendar_month_outlined,
+            selected: _periodFilter == 'Mensal',
+          ),
+          _filter(
+            'Selecionar período',
+            Icons.calendar_today_outlined,
+            selected: _periodFilter == 'Personalizado',
+          ),
           for (final tipo in TipoDia.values) _filtroDia(tipo),
           if (_temPorLinha)
-            _filter(_lineFilter, Icons.directions_bus_outlined,
-                selected: _lineFilter != 'Todas as linhas'),
+            _filter(
+              _lineFilter,
+              Icons.directions_bus_outlined,
+              selected: _lineFilter != 'Todas as linhas',
+            ),
         ],
       ),
     );
   }
 
   Widget _filter(String label, IconData icon, {bool selected = false}) =>
-      _botaoFiltro(label, icon,
-          selected: selected, onPressed: () => _handleFilter(label));
+      _botaoFiltro(
+        label,
+        icon,
+        selected: selected,
+        onPressed: () => _handleFilter(label),
+      );
 
   Widget _filtroDia(TipoDia tipo) {
     final botao = _botaoFiltro(
@@ -664,31 +684,17 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
     return OutlinedButton.icon(
       onPressed: onPressed,
       icon: Icon(icon, size: 17),
-      label: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
+      label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
       style: OutlinedButton.styleFrom(
-        foregroundColor: selected
-            ? Colors.white
-            : AppColors.textPrimary,
-        backgroundColor:
-            selected ? AppColors.primary : Colors.white,
+        foregroundColor: selected ? Colors.white : AppColors.textPrimary,
+        backgroundColor: selected ? AppColors.primary : Colors.white,
         disabledForegroundColor: AppColors.textMuted,
         disabledBackgroundColor: const Color(0xFFF5F7FA),
         side: BorderSide(
-          color: selected
-              ? AppColors.primary
-              : const Color(0xFFD9DEE7),
+          color: selected ? AppColors.primary : const Color(0xFFD9DEE7),
         ),
-        padding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 11,
-        ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(9),
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
       ),
     );
   }
@@ -700,7 +706,8 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
         context: context,
         firstDate: DateTime(2024),
         lastDate: ultima,
-        initialDateRange: _customRange ??
+        initialDateRange:
+            _customRange ??
             DateTimeRange(
               start: DateTime(ultima.year, ultima.month, ultima.day - 6),
               end: DateTime(ultima.year, ultima.month, ultima.day),
@@ -719,8 +726,7 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
       return;
     }
 
-    if (label == 'Todas as linhas' ||
-        label.startsWith('Linha ')) {
+    if (label == 'Todas as linhas' || label.startsWith('Linha ')) {
       _showLinePicker();
       return;
     }
@@ -804,10 +810,7 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(17),
-        border: Border.all(
-          color: const Color(0xFFE1E6EF),
-          width: 1.4,
-        ),
+        border: Border.all(color: const Color(0xFFE1E6EF), width: 1.4),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -860,7 +863,8 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
       ),
       InvestigationType.viagens => (
         valor: Formatters.number(dados.viagens),
-        detalhe: 'de ${Formatters.number(dados.viagensProgramadas)} programadas',
+        detalhe:
+            'de ${Formatters.number(dados.viagensProgramadas)} programadas',
         semDados: dados.diasOperacao == 0,
       ),
       InvestigationType.pagantes => (
@@ -903,7 +907,8 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
       if (item.programadas == 0) return aviso('Não rodou no período');
       return (
         valor: Formatters.number(item.viagens),
-        detalhe: 'de ${Formatters.number(item.programadas)} programadas '
+        detalhe:
+            'de ${Formatters.number(item.programadas)} programadas '
             'na Linha $linha',
         semDados: false,
       );
@@ -970,17 +975,16 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
           ),
           const SizedBox(height: 22),
           _buildChartBody(
-            current == _ChartType.automatico ? _recommendedChart(type) : current,
+            current == _ChartType.automatico
+                ? _recommendedChart(type)
+                : current,
           ),
           const SizedBox(height: 10),
           Text(
             'Período: ${rotuloPeriodo(_periodo.inicio, _periodo.fim)} • '
             '${_linhaEscolhida == null ? 'todas as linhas' : _lineFilter}'
             '${_tipoDia == null ? '' : ' • ${_rotuloFiltroDia(_tipoDia!)}'}',
-            style: const TextStyle(
-              fontSize: 11,
-              color: AppColors.textMuted,
-            ),
+            style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
           ),
         ],
       ),
@@ -989,6 +993,10 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
 
   Widget _buildChartBody(_ChartType chartType) {
     final serie = _serie;
+    final textScale =
+        MediaQuery.textScalerOf(context).scale(1) *
+        Breakpoints.largeScreenTextScale(MediaQuery.sizeOf(context).width);
+    final alturaGrafico = 300 * textScale;
 
     if (serie == null) {
       return const _ChartMessage(
@@ -1002,14 +1010,14 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
       future: serie,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const SizedBox(
-            height: 300,
+          return SizedBox(
+            height: alturaGrafico,
             child: Center(child: CircularProgressIndicator()),
           );
         }
         if (snapshot.hasError) {
           return SizedBox(
-            height: 300,
+            height: alturaGrafico,
             child: ErroCarregamento(
               mensagem: snapshot.error.toString(),
               onTentarNovamente: () => setState(_buscarSerie),
@@ -1023,7 +1031,7 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
-              height: 300,
+              height: alturaGrafico,
               child: _Chart(
                 type: chartType,
                 values: dados.valores,
@@ -1095,19 +1103,13 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
     ];
   }
 
-  Widget _chartTypeMenu(
-    List<_ChartType> available,
-    _ChartType current,
-  ) {
+  Widget _chartTypeMenu(List<_ChartType> available, _ChartType current) {
     return DropdownButtonHideUnderline(
       child: DropdownButton<_ChartType>(
         value: current,
         borderRadius: BorderRadius.circular(12),
         items: available.map((type) {
-          return DropdownMenuItem(
-            value: type,
-            child: Text(_chartLabel(type)),
-          );
+          return DropdownMenuItem(value: type, child: Text(_chartLabel(type)));
         }).toList(),
         onChanged: (value) {
           if (value != null) {
@@ -1198,10 +1200,7 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
             SizedBox(height: 6),
             Text(
               'Sem dados de passageiros neste período',
-              style: TextStyle(
-                fontSize: 13,
-                color: AppColors.textSecondary,
-              ),
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
             ),
           ],
         ),
@@ -1215,14 +1214,16 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final compact = constraints.maxWidth < 650;
+          final textScale = MediaQuery.textScalerOf(context).scale(1);
           final chart = SizedBox(
-            width: compact ? 190 : 230,
-            height: 190,
+            width: (compact ? 190 : 230) * textScale,
+            height: 190 * textScale,
             child: CustomPaint(
               painter: _DonutPainter(
                 first: pagantes / total,
                 firstColor: AppColors.primary,
                 secondColor: const Color(0xFF7FA2D4),
+                textScale: textScale,
               ),
             ),
           );
@@ -1241,18 +1242,10 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
               const SizedBox(height: 6),
               const Text(
                 'Divisão dos passageiros do período entre pagantes e gratuidades.',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: AppColors.textSecondary,
-                ),
+                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
               ),
               const SizedBox(height: 18),
-              _compositionRow(
-                'Pagantes',
-                pagantes,
-                total,
-                AppColors.primary,
-              ),
+              _compositionRow('Pagantes', pagantes, total, AppColors.primary),
               const SizedBox(height: 12),
               _compositionRow(
                 'Gratuidades',
@@ -1264,9 +1257,7 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
           );
 
           return compact
-              ? Column(
-                  children: [chart, const SizedBox(height: 10), details],
-                )
+              ? Column(children: [chart, const SizedBox(height: 10), details])
               : Row(
                   children: [
                     chart,
@@ -1279,21 +1270,13 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
     );
   }
 
-  Widget _compositionRow(
-    String label,
-    num value,
-    num total,
-    Color color,
-  ) {
+  Widget _compositionRow(String label, num value, num total, Color color) {
     return Row(
       children: [
         Container(
           width: 10,
           height: 10,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-          ),
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 8),
         Expanded(child: Text(label)),
@@ -1396,7 +1379,8 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
     if (type == InvestigationType.viagens) {
       if (linha.programadas == 0) return naoRodou;
       return (
-        texto: '${Formatters.number(linha.viagens)} de '
+        texto:
+            '${Formatters.number(linha.viagens)} de '
             '${Formatters.number(linha.programadas)} programadas',
         barra: linha.viagens / linha.programadas,
       );
@@ -1406,7 +1390,8 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
     if (linha.quilometragem == 0) return naoRodou;
     final parte = linha.quilometragem / totais.quilometragem;
     return (
-      texto: '${Formatters.number(linha.quilometragem)} km · '
+      texto:
+          '${Formatters.number(linha.quilometragem)} km · '
           '${Formatters.percentage(parte * 100, showSign: false)} do total',
       barra: parte.toDouble(),
     );
@@ -1435,9 +1420,7 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
         color: escolhida ? AppColors.primaryLight : null,
         border: isLast
             ? null
-            : Border(
-                bottom: BorderSide(color: Colors.grey.shade200),
-              ),
+            : Border(bottom: BorderSide(color: Colors.grey.shade200)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1464,8 +1447,9 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
                 TextSpan(
                   text: texto,
                   style: TextStyle(
-                    fontWeight:
-                        barra == null ? FontWeight.w400 : FontWeight.w800,
+                    fontWeight: barra == null
+                        ? FontWeight.w400
+                        : FontWeight.w800,
                     color: barra == null
                         ? AppColors.textSecondary
                         : AppColors.textPrimary,
@@ -1473,7 +1457,8 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
                   children: [
                     if (naoCumpridas > 0)
                       TextSpan(
-                        text: ' · ${Formatters.number(naoCumpridas)} '
+                        text:
+                            ' · ${Formatters.number(naoCumpridas)} '
                             '${naoCumpridas == 1 ? 'não cumprida' : 'não cumpridas'}',
                         style: const TextStyle(
                           fontSize: 12,
@@ -1506,22 +1491,18 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
       case InvestigationType.quilometragem:
         return const _InvestigationConfig(
           title: 'Quilometragem',
-          description:
-              'Acompanhe a quilometragem realizada em relação ao planejamento operacional.',
+          description: 'Acompanhe a quilometragem realizada em relação ao planejamento operacional.',
           icon: Icons.route,
           analysisTitle: 'Evolução da quilometragem',
-          analysisDescription:
-              'Compare a quilometragem realizada ao longo do período e identifique desvios relevantes.',
+          analysisDescription: 'Compare a quilometragem realizada ao longo do período e identifique desvios relevantes.',
         );
       case InvestigationType.viagens:
         return const _InvestigationConfig(
           title: 'Viagens',
-          description:
-              'Acompanhe a execução das viagens previstas e identifique viagens não realizadas.',
+          description: 'Acompanhe a execução das viagens previstas e identifique viagens não realizadas.',
           icon: Icons.directions_bus,
           analysisTitle: 'Viagens realizadas',
-          analysisDescription:
-              'Acompanhe a execução das viagens e localize desvios ao longo do período.',
+          analysisDescription: 'Acompanhe a execução das viagens e localize desvios ao longo do período.',
         );
       case InvestigationType.pagantes:
         return const _InvestigationConfig(
@@ -1530,28 +1511,23 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
               'Acompanhe a demanda de passageiros pagantes do sistema.',
           icon: Icons.people,
           analysisTitle: 'Evolução dos passageiros pagantes',
-          analysisDescription:
-              'Observe a evolução da demanda e compare o comportamento das linhas.',
+          analysisDescription: 'Observe a evolução da demanda e compare o comportamento das linhas.',
         );
       case InvestigationType.gratuidades:
         return const _InvestigationConfig(
           title: 'Gratuidades',
-          description:
-              'Acompanhe os passageiros não pagantes e sua distribuição no sistema.',
+          description: 'Acompanhe os passageiros não pagantes e sua distribuição no sistema.',
           icon: Icons.card_membership,
           analysisTitle: 'Evolução das gratuidades',
-          analysisDescription:
-              'Observe a evolução dos passageiros não pagantes e identifique concentrações.',
+          analysisDescription: 'Observe a evolução dos passageiros não pagantes e identifique concentrações.',
         );
       case InvestigationType.financeiro:
         return const _InvestigationConfig(
           title: 'Financeiro',
-          description:
-              'Acompanhe a arrecadação tarifária e os registros financeiros consolidados.',
+          description: 'Acompanhe a arrecadação tarifária e os registros financeiros consolidados.',
           icon: Icons.attach_money,
           analysisTitle: 'Evolução financeira',
-          analysisDescription:
-              'Créditos vendidos por dia no período.',
+          analysisDescription: 'Créditos vendidos por dia no período.',
         );
     }
   }
@@ -1678,7 +1654,8 @@ class _SaldoCreditosSectionState extends State<_SaldoCreditosSection> {
     if (saldo.saldoFinal == null || dataFinal == null) {
       notaFinal = 'Não há registro de saldo até o fim do período.';
     } else if (dataFinal.isBefore(widget.periodo.fim)) {
-      notaFinal = 'Fim do dia ${Formatters.date(dataFinal)}, o último com '
+      notaFinal =
+          'Fim do dia ${Formatters.date(dataFinal)}, o último com '
           'registro no período.';
     } else {
       notaFinal = 'Fim do dia ${Formatters.date(dataFinal)}.';
@@ -1715,7 +1692,11 @@ class _SaldoCreditosSectionState extends State<_SaldoCreditosSection> {
             children: [
               SizedBox(
                 width: largura,
-                child: _bloco('Saldo final', _reais(saldo.saldoFinal), notaFinal),
+                child: _bloco(
+                  'Saldo final',
+                  _reais(saldo.saldoFinal),
+                  notaFinal,
+                ),
               ),
               SizedBox(
                 width: largura,
@@ -1726,7 +1707,7 @@ class _SaldoCreditosSectionState extends State<_SaldoCreditosSection> {
                   // que começa nesse dia ou antes não tem "dia anterior".
                   saldo.saldoInicial == null
                       ? 'Não há registro de saldo antes do início do período '
-                          '(os registros começam em 15/07/2026).'
+                            '(os registros começam em 15/07/2026).'
                       // "Último registro", e não "dia anterior": a rota pega o
                       // último dia com saldo antes do início, que pode ser
                       // mais antigo se faltar algum dia na base.
@@ -1962,7 +1943,7 @@ class _ViagensNaoCumpridasSectionState
               _totalGeral == 1
                   ? '1 viagem programada$daLinha não foi cumprida no período.'
                   : '${Formatters.number(_totalGeral)} viagens programadas'
-                      '$daLinha não foram cumpridas no período.',
+                        '$daLinha não foram cumpridas no período.',
               style: const TextStyle(
                 fontSize: 13,
                 height: 1.45,
@@ -1986,12 +1967,21 @@ class _ViagensNaoCumpridasSectionState
               runSpacing: 8,
               children: [
                 _botaoTipo('Todas', null, _totalGeral),
-                _botaoTipo('Não realizadas', 'nao_realizada',
-                    contagens['nao_realizada'] ?? 0),
-                _botaoTipo('Não iniciadas', 'nao_iniciada',
-                    contagens['nao_iniciada'] ?? 0),
-                _botaoTipo('Não terminadas', 'nao_terminada',
-                    contagens['nao_terminada'] ?? 0),
+                _botaoTipo(
+                  'Não realizadas',
+                  'nao_realizada',
+                  contagens['nao_realizada'] ?? 0,
+                ),
+                _botaoTipo(
+                  'Não iniciadas',
+                  'nao_iniciada',
+                  contagens['nao_iniciada'] ?? 0,
+                ),
+                _botaoTipo(
+                  'Não terminadas',
+                  'nao_terminada',
+                  contagens['nao_terminada'] ?? 0,
+                ),
               ],
             ),
           ],
@@ -2014,9 +2004,7 @@ class _ViagensNaoCumpridasSectionState
           color: selecionado ? AppColors.primary : const Color(0xFFD9DEE7),
         ),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(9),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
       ),
       child: Text('$rotulo (${Formatters.number(quantidade)})'),
     );
@@ -2048,7 +2036,7 @@ class _ViagensNaoCumpridasSectionState
               linha == null
                   ? 'Todas as viagens programadas do período foram realizadas.'
                   : 'Nenhuma viagem programada da Linha $linha deixou de ser '
-                      'cumprida no período.',
+                        'cumprida no período.',
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 14,
@@ -2092,7 +2080,8 @@ class _ViagemNaoCumpridaCard extends StatelessWidget {
 
   String _doisDigitos(int n) => n.toString().padLeft(2, '0');
 
-  String get _data => '${_doisDigitos(viagem.data.day)}/'
+  String get _data =>
+      '${_doisDigitos(viagem.data.day)}/'
       '${_doisDigitos(viagem.data.month)}/${viagem.data.year}';
 
   /// "23:55", ou "00:40 (11/09)" quando cai em outro dia que não o da viagem.
@@ -2107,11 +2096,11 @@ class _ViagemNaoCumpridaCard extends StatelessWidget {
 
   /// (fundo, texto) do selo. As cores semânticas já têm contraste legível.
   (Color, Color) get _coresDoTipo => switch (viagem.tipo) {
-        'nao_realizada' => (AppColors.dangerBg, AppColors.dangerText),
-        'nao_iniciada' => (AppColors.warningBg, AppColors.warningText),
-        'nao_terminada' => (AppColors.infoBg, AppColors.infoText),
-        _ => (AppColors.borderSubtle, AppColors.textSecondary),
-      };
+    'nao_realizada' => (AppColors.dangerBg, AppColors.dangerText),
+    'nao_iniciada' => (AppColors.warningBg, AppColors.warningText),
+    'nao_terminada' => (AppColors.infoBg, AppColors.infoText),
+    _ => (AppColors.borderSubtle, AppColors.textSecondary),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -2202,29 +2191,29 @@ class _ViagemNaoCumpridaCard extends StatelessWidget {
   }
 
   Widget _resumo(String texto) => Text(
-        texto,
-        style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
-      );
+    texto,
+    style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+  );
 
   Widget _campo(String rotulo, String valor) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            rotulo,
-            style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            valor,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
-            ),
-          ),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        rotulo,
+        style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+      ),
+      const SizedBox(height: 2),
+      Text(
+        valor,
+        style: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textPrimary,
+        ),
+      ),
+    ],
+  );
 }
 
 /// Abaixo disso, a tela avisa que não dá para concluir um padrão por horário.
@@ -2234,27 +2223,24 @@ const _minimoFalhasParaPadrao = 10;
 /// Na ordem do empilhamento, de baixo para cima. As cores são as mesmas famílias
 /// dos selos da lista, na versão forte: os tons de texto dos selos são escuros e
 /// parecidos demais entre si para distinguir pedaços de uma barra.
-final _tiposDeFalha = <({
-  String rotulo,
-  Color cor,
-  int Function(FalhasPorHora) valor,
-})>[
-  (
-    rotulo: 'Não realizadas',
-    cor: AppColors.danger,
-    valor: (f) => f.naoRealizada,
-  ),
-  (
-    rotulo: 'Não iniciadas',
-    cor: AppColors.warning,
-    valor: (f) => f.naoIniciada,
-  ),
-  (
-    rotulo: 'Não terminadas',
-    cor: AppColors.info,
-    valor: (f) => f.naoTerminada,
-  ),
-];
+final _tiposDeFalha =
+    <({String rotulo, Color cor, int Function(FalhasPorHora) valor})>[
+      (
+        rotulo: 'Não realizadas',
+        cor: AppColors.danger,
+        valor: (f) => f.naoRealizada,
+      ),
+      (
+        rotulo: 'Não iniciadas',
+        cor: AppColors.warning,
+        valor: (f) => f.naoIniciada,
+      ),
+      (
+        rotulo: 'Não terminadas',
+        cor: AppColors.info,
+        valor: (f) => f.naoTerminada,
+      ),
+    ];
 
 /// Falhas por hora programada de saída e cumprimento por turno.
 class _FalhasPorHorarioSection extends StatefulWidget {
@@ -2458,8 +2444,11 @@ class _FalhasPorHorarioSectionState extends State<_FalhasPorHorarioSection> {
           runSpacing: 6,
           children: [
             for (var i = 0; i < _tiposDeFalha.length; i++)
-              _itemLegenda(_tiposDeFalha[i].cor, _tiposDeFalha[i].rotulo,
-                  totais[i]),
+              _itemLegenda(
+                _tiposDeFalha[i].cor,
+                _tiposDeFalha[i].rotulo,
+                totais[i],
+              ),
           ],
         ),
       ],
@@ -2623,7 +2612,7 @@ class _FalhasPorHorarioSectionState extends State<_FalhasPorHorarioSection> {
             percentual == null
                 ? 'Sem viagens programadas'
                 : '${Formatters.number(turno.realizadas)} de '
-                    '${Formatters.number(turno.programadas)} programadas',
+                      '${Formatters.number(turno.programadas)} programadas',
             style: const TextStyle(
               fontSize: 12,
               color: AppColors.textSecondary,
@@ -2661,9 +2650,12 @@ class _GraficoFalhasState extends State<_GraficoFalhas> {
   /// Posição em [widget.horas] da barra apontada; null: nenhuma.
   int? _apontada;
 
+  double get _margemEsquerda =>
+      _FalhasPainter.margemEsquerda * MediaQuery.textScalerOf(context).scale(1);
+
   void _apontar(double x, double largura) {
-    final area = largura - _FalhasPainter.margemEsquerda;
-    final coluna = (x - _FalhasPainter.margemEsquerda) / area * widget.horas.length;
+    final area = largura - _margemEsquerda;
+    final coluna = (x - _margemEsquerda) / area * widget.horas.length;
     final nova = coluna < 0
         ? null
         : math.min(coluna.floor(), widget.horas.length - 1);
@@ -2673,8 +2665,9 @@ class _GraficoFalhasState extends State<_GraficoFalhas> {
 
   @override
   Widget build(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
     return SizedBox(
-      height: 240,
+      height: 240 * textScale,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final largura = constraints.maxWidth;
@@ -2693,6 +2686,7 @@ class _GraficoFalhasState extends State<_GraficoFalhas> {
                     painter: _FalhasPainter(
                       horas: widget.horas,
                       apontada: apontada,
+                      textScale: textScale,
                     ),
                   ),
                 ),
@@ -2714,9 +2708,9 @@ class _GraficoFalhasState extends State<_GraficoFalhas> {
 
   /// Ao lado da barra, para não cobri-la; na metade direita, à esquerda dela.
   double _posicaoDaDica(int indice, double largura) {
-    final area = largura - _FalhasPainter.margemEsquerda;
+    final area = largura - _margemEsquerda;
     final coluna = area / widget.horas.length;
-    final centro = _FalhasPainter.margemEsquerda + coluna * (indice + 0.5);
+    final centro = _margemEsquerda + coluna * (indice + 0.5);
     final desejada = indice < widget.horas.length / 2
         ? centro + 12
         : centro - 12 - _larguraDica;
@@ -2807,8 +2801,13 @@ class _FalhasPainter extends CustomPainter {
 
   final List<PorHoraItem> horas;
   final int? apontada;
+  final double textScale;
 
-  const _FalhasPainter({required this.horas, required this.apontada});
+  const _FalhasPainter({
+    required this.horas,
+    required this.apontada,
+    this.textScale = 1,
+  });
 
   int _totalDa(PorHoraItem h) =>
       _tiposDeFalha.fold(0, (soma, t) => soma + t.valor(h.falhas));
@@ -2819,32 +2818,53 @@ class _FalhasPainter extends CustomPainter {
     final passo = _passoDoEixo(maximo);
     final topo = (maximo / passo).ceil() * passo;
 
-    final altura = size.height - _margemBaixo - _margemTopo;
-    final base = _margemTopo + altura;
-    final coluna = (size.width - margemEsquerda) / horas.length;
+    final margemEsquerdaEscalada = margemEsquerda * textScale;
+    final margemBaixoEscalada = _margemBaixo * textScale;
+    final margemTopoEscalada = _margemTopo * textScale;
+    final altura = size.height - margemBaixoEscalada - margemTopoEscalada;
+    final base = margemTopoEscalada + altura;
+    final coluna = (size.width - margemEsquerdaEscalada) / horas.length;
     final grade = Paint()
       ..color = const Color(0xFFEEF1F6)
       ..strokeWidth = 1;
 
     for (var v = 0; v <= topo; v += passo) {
       final y = base - altura * v / topo;
-      canvas.drawLine(Offset(margemEsquerda, y), Offset(size.width, y), grade);
-      _escrever(canvas, '$v', Offset(margemEsquerda - 6, y), alinharDireita: true);
+      canvas.drawLine(
+        Offset(margemEsquerdaEscalada, y),
+        Offset(size.width, y),
+        grade,
+      );
+      _escrever(
+        canvas,
+        '$v',
+        Offset(margemEsquerdaEscalada - 6 * textScale, y),
+        alinharDireita: true,
+      );
     }
 
     for (var i = 0; i < horas.length; i++) {
-      final centro = margemEsquerda + coluna * (i + 0.5);
+      final centro = margemEsquerdaEscalada + coluna * (i + 0.5);
 
       if (i == apontada) {
         canvas.drawRect(
-          Rect.fromLTWH(centro - coluna / 2, _margemTopo, coluna, altura),
+          Rect.fromLTWH(
+            centro - coluna / 2,
+            margemTopoEscalada,
+            coluna,
+            altura,
+          ),
           Paint()..color = AppColors.primary.withValues(alpha: 0.08),
         );
       }
 
       // De 3 em 3 horas: as 24 não caberiam, legíveis, num celular.
       if (horas[i].hora % 3 == 0) {
-        _escrever(canvas, '${horas[i].hora}h', Offset(centro, base + 12));
+        _escrever(
+          canvas,
+          '${horas[i].hora}h',
+          Offset(centro, base + 12 * textScale),
+        );
       }
 
       _desenharBarra(canvas, horas[i], centro, coluna, base, altura / topo);
@@ -2859,7 +2879,7 @@ class _FalhasPainter extends CustomPainter {
     double base,
     double alturaPorFalha,
   ) {
-    final largura = math.min(coluna * 0.72, 24.0);
+    final largura = math.min(coluna * 0.72, 24.0 * textScale);
     final presentes = [
       for (final tipo in _tiposDeFalha)
         if (tipo.valor(hora.falhas) > 0) tipo,
@@ -2870,14 +2890,23 @@ class _FalhasPainter extends CustomPainter {
       final eUltimo = identical(tipo, presentes.last);
       final cheia = tipo.valor(hora.falhas) * alturaPorFalha;
       // O vão sai do próprio pedaço: a altura total da barra continua fiel.
-      final desenhada = eUltimo ? cheia : math.max(cheia - _vao, 1.0);
+      final desenhada = eUltimo
+          ? cheia
+          : math.max(cheia - _vao * textScale, 1.0);
       final raio = Radius.circular(
-        eUltimo ? math.min(4.0, math.min(largura / 2, desenhada)) : 0,
+        eUltimo
+            ? math.min(4.0 * textScale, math.min(largura / 2, desenhada))
+            : 0,
       );
 
       canvas.drawRRect(
         RRect.fromRectAndCorners(
-          Rect.fromLTWH(centro - largura / 2, y - desenhada, largura, desenhada),
+          Rect.fromLTWH(
+            centro - largura / 2,
+            y - desenhada,
+            largura,
+            desenhada,
+          ),
           topLeft: raio,
           topRight: raio,
         ),
@@ -2896,7 +2925,10 @@ class _FalhasPainter extends CustomPainter {
     final pintor = TextPainter(
       text: TextSpan(
         text: texto,
-        style: const TextStyle(fontSize: 10, color: AppColors.textSecondary),
+        style: TextStyle(
+          fontSize: 10 * textScale,
+          color: AppColors.textSecondary,
+        ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
@@ -2904,7 +2936,9 @@ class _FalhasPainter extends CustomPainter {
     pintor.paint(
       canvas,
       Offset(
-        alinharDireita ? posicao.dx - pintor.width : posicao.dx - pintor.width / 2,
+        alinharDireita
+            ? posicao.dx - pintor.width
+            : posicao.dx - pintor.width / 2,
         posicao.dy - pintor.height / 2,
       ),
     );
@@ -2912,7 +2946,9 @@ class _FalhasPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_FalhasPainter old) =>
-      old.horas != horas || old.apontada != apontada;
+      old.horas != horas ||
+      old.apontada != apontada ||
+      old.textScale != textScale;
 }
 
 /// O que o gráfico desenha. Um null em [valores] é um buraco (dia sem dado),
@@ -3054,8 +3090,12 @@ class _LineChart extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, area) {
-        final margemEsquerda =
-            _LineChartPainter.margemEsquerdaPara(values, formatarEixoY);
+        final textScale = MediaQuery.textScalerOf(context).scale(1);
+        final margemEsquerda = _LineChartPainter.margemEsquerdaPara(
+          values,
+          formatarEixoY,
+          textScale: textScale,
+        );
         final largura = math.max(
           0.0,
           area.maxWidth - margemEsquerda - _LineChartPainter.margemDireita,
@@ -3074,15 +3114,14 @@ class _LineChart extends StatelessWidget {
                 feriados: feriados,
                 color: color,
                 formatarEixoY: formatarEixoY,
+                textScale: textScale,
               ),
               child: const SizedBox.expand(),
             ),
             for (var i = 0; i < values.length; i++)
               if (_temMarcaDeFeriado(feriados, values, i))
                 Positioned(
-                  left: margemEsquerda +
-                      passo * i -
-                      larguraDica / 2,
+                  left: margemEsquerda + passo * i - larguraDica / 2,
                   top: 0,
                   bottom: 0,
                   width: larguraDica,
@@ -3118,14 +3157,15 @@ class _BarChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
     final maxValue = values.whereType<double>().fold(0.0, math.max);
     // Com 24 ou 31 barras o espaço de 7px de cada lado não cabe no celular.
-    final gap = values.length > 12 ? 1.5 : 7.0;
+    final gap = (values.length > 12 ? 1.5 : 7.0) * textScale;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        const SizedBox(width: 38),
+        SizedBox(width: 38 * textScale),
         Expanded(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -3133,8 +3173,9 @@ class _BarChart extends StatelessWidget {
               final value = values[i];
               final mostrar = _mostrarRotulo(i, values.length);
               // maxValue 0 (tudo zero): barra de altura 0, sem dividir por zero.
-              final height =
-                  value == null || maxValue <= 0 ? 0.0 : 205 * (value / maxValue);
+              final height = value == null || maxValue <= 0
+                  ? 0.0
+                  : 205 * textScale * (value / maxValue);
               final marcada = _temMarcaDeFeriado(feriados, values, i);
               final barra = Container(
                 height: height,
@@ -3151,13 +3192,14 @@ class _BarChart extends StatelessWidget {
                 child: Column(
                   children: [
                     _rotulo(
+                      context,
                       mostrar && value != null
                           ? formatarValor?.call(value) ??
-                              value.toStringAsFixed(0)
+                                value.toStringAsFixed(0)
                           : '',
                       AppColors.textSecondary,
                     ),
-                    const SizedBox(height: 5),
+                    SizedBox(height: 5 * textScale),
                     Expanded(
                       child: Align(
                         alignment: Alignment.bottomCenter,
@@ -3165,15 +3207,19 @@ class _BarChart extends StatelessWidget {
                         child: value == null
                             ? null
                             : marcada
-                                ? Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [_marcaFeriado(), barra],
-                                  )
-                                : barra,
+                            ? Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [_marcaFeriado(), barra],
+                              )
+                            : barra,
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    _rotulo(mostrar ? labels[i] : '', AppColors.textMuted),
+                    SizedBox(height: 8 * textScale),
+                    _rotulo(
+                      context,
+                      mostrar ? labels[i] : '',
+                      AppColors.textMuted,
+                    ),
                   ],
                 ),
               );
@@ -3211,16 +3257,17 @@ class _BarChart extends StatelessWidget {
   /// Altura fixa (as barras ficam alinhadas com ou sem rótulo) e largura livre:
   /// a coluna de uma barra estreita é menor que "01/07", então o texto pode
   /// passar por cima das vizinhas, que nesse ponto estão sem rótulo.
-  Widget _rotulo(String texto, Color cor) {
+  Widget _rotulo(BuildContext context, String texto, Color cor) {
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
     return SizedBox(
-      height: 14,
+      height: 14 * textScale,
       child: OverflowBox(
-        maxWidth: 60,
+        maxWidth: 60 * textScale,
         child: Text(
           texto,
           maxLines: 1,
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 10, color: cor),
+          style: TextStyle(fontSize: 10 * textScale, color: cor),
         ),
       ),
     );
@@ -3239,34 +3286,37 @@ class _LineChartPainter extends CustomPainter {
   /// usa a mesma conta para posicionar os tooltips de feriado.
   static double margemEsquerdaPara(
     List<double?> values,
-    String Function(double)? formatarEixoY,
-  ) {
+    String Function(double)? formatarEixoY, {
+    double textScale = 1,
+  }) {
     final presentes = values.whereType<double>();
     if (formatarEixoY == null || presentes.isEmpty) {
-      return _margemEsquerdaPadrao;
+      return _margemEsquerdaPadrao * textScale;
     }
 
     final rotulo = TextPainter(
       text: TextSpan(
         text: formatarEixoY(presentes.reduce(math.max)),
-        style: _estiloEixoY,
+        style: _estiloEixoY(textScale),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
     // 7 px entre o rótulo e a grade (o mesmo do paint) e 4 px de folga na borda.
-    return math.max(_margemEsquerdaPadrao, rotulo.width + 7 + 4);
+    return math.max(
+      _margemEsquerdaPadrao * textScale,
+      rotulo.width + 7 * textScale + 4 * textScale,
+    );
   }
 
-  static const _estiloEixoY = TextStyle(
-    fontSize: 9,
-    color: AppColors.textMuted,
-  );
+  static TextStyle _estiloEixoY(double textScale) =>
+      TextStyle(fontSize: 9 * textScale, color: AppColors.textMuted);
 
   final List<double?> values;
   final List<String> labels;
   final List<String?> feriados;
   final Color color;
   final String Function(double)? formatarEixoY;
+  final double textScale;
 
   _LineChartPainter({
     required this.values,
@@ -3274,14 +3324,19 @@ class _LineChartPainter extends CustomPainter {
     required this.feriados,
     required this.color,
     this.formatarEixoY,
+    this.textScale = 1,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final left = margemEsquerdaPara(values, formatarEixoY);
-    const right = margemDireita;
-    const top = 18.0;
-    const bottom = 34.0;
+    final left = margemEsquerdaPara(
+      values,
+      formatarEixoY,
+      textScale: textScale,
+    );
+    final right = margemDireita * textScale;
+    final top = 18.0 * textScale;
+    final bottom = 34.0 * textScale;
 
     final chart = Rect.fromLTWH(
       left,
@@ -3310,11 +3365,7 @@ class _LineChartPainter extends CustomPainter {
 
     for (int i = 0; i < 5; i++) {
       final y = chart.top + chart.height * i / 4;
-      canvas.drawLine(
-        Offset(chart.left, y),
-        Offset(chart.right, y),
-        gridPaint,
-      );
+      canvas.drawLine(Offset(chart.left, y), Offset(chart.right, y), gridPaint);
     }
 
     final path = Path();
@@ -3323,20 +3374,19 @@ class _LineChartPainter extends CustomPainter {
     final marcasDeFeriado = <Offset>[];
 
     for (int i = 0; i < values.length; i++) {
-      final x = chart.left +
-          chart.width * i / math.max(1, values.length - 1);
+      final x = chart.left + chart.width * i / math.max(1, values.length - 1);
 
       if (_mostrarRotulo(i, values.length)) {
         final textPainter = TextPainter(
           text: TextSpan(
             text: labels[i],
-            style: const TextStyle(
-              fontSize: 10,
+            style: TextStyle(
+              fontSize: 10 * textScale,
               color: AppColors.textMuted,
             ),
           ),
           textDirection: TextDirection.ltr,
-        )..layout(maxWidth: 55);
+        )..layout(maxWidth: 55 * textScale);
 
         textPainter.paint(
           canvas,
@@ -3361,14 +3411,14 @@ class _LineChartPainter extends CustomPainter {
       tracando = true;
 
       final pointPaint = Paint()..color = color;
-      canvas.drawCircle(Offset(x, y), 4.5, pointPaint);
+      canvas.drawCircle(Offset(x, y), 4.5 * textScale, pointPaint);
 
       if (feriados[i] != null) marcasDeFeriado.add(Offset(x, y));
     }
 
     final linePaint = Paint()
       ..color = color
-      ..strokeWidth = 3
+      ..strokeWidth = 3 * textScale
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
 
@@ -3377,16 +3427,20 @@ class _LineChartPainter extends CustomPainter {
     // Depois da linha, senão ela passaria por cima da marca. Usa o mesmo x e y do
     // ponto: a marca não muda a escala nem o valor.
     for (final marca in marcasDeFeriado) {
-      canvas.drawCircle(marca, 7, Paint()..color = Colors.white);
+      canvas.drawCircle(marca, 7 * textScale, Paint()..color = Colors.white);
       canvas.drawCircle(
         marca,
-        7,
+        7 * textScale,
         Paint()
           ..color = AppColors.warning
-          ..strokeWidth = 3
+          ..strokeWidth = 3 * textScale
           ..style = PaintingStyle.stroke,
       );
-      canvas.drawCircle(marca, 3, Paint()..color = AppColors.warning);
+      canvas.drawCircle(
+        marca,
+        3 * textScale,
+        Paint()..color = AppColors.warning,
+      );
     }
 
     // 100%, 75%, 50%, 25% e 0% do máximo, de cima para baixo.
@@ -3404,10 +3458,10 @@ class _LineChartPainter extends CustomPainter {
       if (tudoZero && i < yLabels.length - 1) continue;
       final painter = TextPainter(
         text: TextSpan(
-          text: formatarEixoY?.call(yLabels[i]) ??
-              yLabels[i].toStringAsFixed(0),
+          text:
+              formatarEixoY?.call(yLabels[i]) ?? yLabels[i].toStringAsFixed(0),
           // O mesmo estilo usado para medir a margem: a medida bate com o desenho.
-          style: _estiloEixoY,
+          style: _estiloEixoY(textScale),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
@@ -3415,7 +3469,7 @@ class _LineChartPainter extends CustomPainter {
       final y = chart.top + chart.height * i / 4;
       painter.paint(
         canvas,
-        Offset(chart.left - painter.width - 7, y - 6),
+        Offset(chart.left - painter.width - 7 * textScale, y - 6 * textScale),
       );
     }
   }
@@ -3426,7 +3480,8 @@ class _LineChartPainter extends CustomPainter {
         oldDelegate.color != color ||
         oldDelegate.labels != labels ||
         oldDelegate.feriados != feriados ||
-        oldDelegate.formatarEixoY != formatarEixoY;
+        oldDelegate.formatarEixoY != formatarEixoY ||
+        oldDelegate.textScale != textScale;
   }
 }
 
@@ -3434,11 +3489,13 @@ class _DonutPainter extends CustomPainter {
   final double first;
   final Color firstColor;
   final Color secondColor;
+  final double textScale;
 
   _DonutPainter({
     required this.first,
     required this.firstColor,
     required this.secondColor,
+    this.textScale = 1,
   });
 
   @override
@@ -3448,7 +3505,7 @@ class _DonutPainter extends CustomPainter {
 
     final paint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 28
+      ..strokeWidth = 28 * textScale
       ..strokeCap = StrokeCap.butt;
 
     paint.color = secondColor;
@@ -3467,8 +3524,8 @@ class _DonutPainter extends CustomPainter {
     final tp = TextPainter(
       text: TextSpan(
         text: '${(first * total * 100).toStringAsFixed(0)}%',
-        style: const TextStyle(
-          fontSize: 24,
+        style: TextStyle(
+          fontSize: 24 * textScale,
           fontWeight: FontWeight.w900,
           color: AppColors.textPrimary,
         ),
@@ -3478,16 +3535,13 @@ class _DonutPainter extends CustomPainter {
 
     tp.paint(
       canvas,
-      Offset(
-        center.dx - tp.width / 2,
-        center.dy - tp.height / 2,
-      ),
+      Offset(center.dx - tp.width / 2, center.dy - tp.height / 2),
     );
   }
 
   @override
   bool shouldRepaint(covariant _DonutPainter oldDelegate) {
-    return oldDelegate.first != first;
+    return oldDelegate.first != first || oldDelegate.textScale != textScale;
   }
 }
 

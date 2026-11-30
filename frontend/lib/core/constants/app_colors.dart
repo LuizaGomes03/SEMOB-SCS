@@ -11,8 +11,8 @@ class AppColors {
 
   // Textos
   static const Color textPrimary = Color(0xFF183B70); // Texto principal oficial
-  static const Color textSecondary = Color(0xFF475569); // Cinza azulado legível
-  static const Color textMuted = Color(0xFF64748B);
+  static const Color textSecondary = Color(0xFF1F2937);
+  static const Color textMuted = Color(0xFF334155);
   static const Color textWhite = Color(0xFFFFFFFF);
 
   // Bordas e Divisores

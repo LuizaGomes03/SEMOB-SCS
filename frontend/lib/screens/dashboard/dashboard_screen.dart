@@ -38,9 +38,9 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   late Future<Indicadores> _indicadores;
 
-  /// Abaixo desta altura o card fica apertado demais; aí a tela volta a rolar
-  /// (só acontece no celular ou em janelas muito baixas).
+  /// Abaixo desta altura, dispositivos menores preferem rolar a comprimir o card.
   static const double _alturaMinimaCard = 170;
+  static const double _proporcaoCard = 1.5;
 
   @override
   void initState() {
@@ -168,18 +168,52 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ? 14.0
             : width < 1000
             ? 22.0
-            : 28.0;
+            : width < 1600
+            ? 32.0
+            : width < 2200
+            ? 42.0
+            : 56.0;
         final verticalPadding = width < 600 ? 12.0 : 16.0;
 
-        // Desktop e TV mantêm três colunas: a última linha é centralizada
-        // estruturalmente para equilibrar os cinco indicadores.
-        final columns = Breakpoints.getKpiColumnsForWidth(width);
-        final rows = (cards.length / columns).ceil();
+        // Cards ocupam toda a largura; a quantidade por linha acompanha a tela.
         final spacing = width < 600
             ? 12.0
             : width < 1200
             ? 16.0
             : 20.0;
+        final columns = Breakpoints.getKpiColumnsForWidth(width);
+        final alturaDisponivel = viewport.hasBoundedHeight
+            ? viewport.maxHeight - verticalPadding * 2
+            : double.infinity;
+
+        int linhasPara(int quantidadeColunas) =>
+            (cards.length / quantidadeColunas).ceil();
+        final cardWidthNatural =
+            (width - horizontalPadding * 2 - (columns - 1) * spacing) / columns;
+        final rows = linhasPara(columns);
+        final alturaCardNatural = cardWidthNatural / _proporcaoCard;
+        final alturaCardMaxima =
+            (alturaDisponivel - (rows - 1) * spacing) / rows;
+        final alturaCard =
+            width >= 768 &&
+                viewport.hasBoundedHeight &&
+                alturaCardNatural > alturaCardMaxima
+            ? alturaCardMaxima.clamp(120.0, double.infinity).toDouble()
+            : alturaCardNatural;
+        final cardHeight = alturaCard;
+        final cardWidth = cardHeight * _proporcaoCard;
+        final alturaGrade = rows * cardHeight + (rows - 1) * spacing;
+
+        final escalaDica = (width / 1440).clamp(0.9, 1.75).toDouble();
+        final fonteDica = (18 * escalaDica).clamp(16.0, 32.0).toDouble();
+        final iconeDica = (24 * escalaDica).clamp(22.0, 42.0).toDouble();
+        final paddingVerticalDica = (10 * escalaDica)
+            .clamp(10.0, 18.0)
+            .toDouble();
+        final alturaLinhaDica = fonteDica * 1.5 > iconeDica
+            ? fonteDica * 1.5
+            : iconeDica;
+        final alturaDica = spacing + alturaLinhaDica + paddingVerticalDica * 2;
 
         // Sem título nem "Período" aqui: a data já aparece no selo
         // "Dados de referência" do topo, e o espaço vai todo para os cards.
@@ -188,7 +222,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
           padding: EdgeInsets.only(top: spacing),
           child: Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            padding: EdgeInsets.symmetric(
+              horizontal: 16 * escalaDica,
+              vertical: paddingVerticalDica,
+            ),
             decoration: BoxDecoration(
               color: AppColors.primary.withValues(alpha: 0.05),
               borderRadius: BorderRadius.circular(12),
@@ -196,21 +233,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 color: AppColors.primary.withValues(alpha: 0.12),
               ),
             ),
-            child: const Row(
+            child: Row(
               children: [
                 Icon(
                   Icons.touch_app_outlined,
                   color: AppColors.primary,
-                  size: 20,
+                  size: iconeDica,
                 ),
-                SizedBox(width: 10),
+                SizedBox(width: 10 * escalaDica),
                 Expanded(
                   child: Text(
                     'Selecione um indicador para abrir a investigação detalhada.',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: AppColors.textSecondary,
-                    ),
+                    style: TextStyle(fontSize: fonteDica, height: 1.2),
                   ),
                 ),
               ],
@@ -250,25 +284,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
             );
           }
 
-          return Column(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: linhas,
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < linhas.length; i++) ...[
+                  if (i > 0) SizedBox(height: spacing),
+                  linhas[i],
+                ],
+              ],
+            ),
           );
         }
 
-        final larguraUtil = width - horizontalPadding * 2;
-        final cardWidth = (larguraUtil - ((columns - 1) * spacing)) / columns;
-
-        // Modo "tela única": os cards dividem a altura disponível, sem rolagem.
-        // Estimativa da altura da dica para saber se cabe antes de montar.
-        final alturaFixa = 16 + 44;
-        final alturaGrade =
-            viewport.maxHeight - verticalPadding * 2 - alturaFixa;
-        final alturaCardTelaUnica = (alturaGrade - (rows - 1) * spacing) / rows;
+        // Desktop e TV mantêm toda a home visível; em telas menores a dica
+        // desaparece primeiro para preservar espaço para os indicadores.
+        final mostrarDica =
+            !viewport.hasBoundedHeight ||
+            alturaDisponivel - alturaGrade >= alturaDica;
         final cabeNaTela =
             viewport.hasBoundedHeight &&
-            columns > 1 &&
-            alturaCardTelaUnica >= _alturaMinimaCard;
+            alturaGrade <= alturaDisponivel &&
+            (width >= 768 || (columns > 1 && cardHeight >= _alturaMinimaCard));
 
         if (cabeNaTela) {
           return Padding(
@@ -279,15 +316,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, area) {
-                      final h = (area.maxHeight - (rows - 1) * spacing) / rows;
-                      return grade(cardWidth, h);
-                    },
-                  ),
-                ),
-                dica,
+                Expanded(child: grade(cardWidth, cardHeight)),
+                if (mostrarDica) dica,
               ],
             ),
           );
@@ -301,7 +331,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [grade(cardWidth, 210), dica],
+            children: [grade(cardWidth, cardHeight), dica],
           ),
         );
       },
@@ -324,13 +354,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     // Em telas de TV, os cards crescem e a tipografia acompanha a distância
     // de visualização, sem deixar os conteúdos concentrados no canto.
-    final tvScale = (altura / 300).clamp(1.0, 2.4);
-    final cardPadding = (14.0 * tvScale).clamp(14.0, 34.0);
-    final titleSize = (16.0 * tvScale).clamp(13.0, 34.0);
-    final valueSize = (56.0 * tvScale).clamp(32.0, 134.0);
-    final detailSize = (15.0 * tvScale).clamp(13.0, 32.0);
-    final variationSize = (30.0 * tvScale).clamp(18.0, 72.0);
-    final comparacaoSize = (variationSize * 0.55).clamp(13.0, 22.0);
+    final tvScale = (altura / 250).clamp(0.72, 2.4);
+    final compacto = altura < 150;
+    final cardPadding = compacto ? 8.0 : (20.0 * tvScale).clamp(12.0, 36.0);
+    final titleSize = compacto ? 11.0 : (18.0 * tvScale).clamp(13.0, 32.0);
+    final valueSize = compacto ? 22.0 : (42.0 * tvScale).clamp(27.0, 100.0);
+    final detailSize = compacto ? 9.0 : (16.0 * tvScale).clamp(11.0, 28.0);
+    final variationSize = compacto ? 10.0 : (20.0 * tvScale).clamp(13.0, 54.0);
+    final comparacaoSize = compacto
+        ? 10.0
+        : (variationSize * 0.55).clamp(13.0, 24.0);
     final avisoSize = (13.0 * tvScale).clamp(11.0, 25.0);
 
     // Sem variação não há comparação para explicar. O aviso do período continua:
@@ -342,6 +375,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final corVariacao = variacao == null || item.variacaoNeutra
         ? AppColors.textMuted
         : _corVariacao(variacao);
+    final corDestaque = AppColors.primary;
 
     return Semantics(
       button: true,
@@ -359,146 +393,165 @@ class _DashboardScreenState extends State<DashboardScreen> {
               : () => widget.onOpenInvestigation(item.type),
           borderRadius: BorderRadius.circular(18),
           child: Container(
-            padding: EdgeInsets.all(cardPadding),
-            // Mesmo visual para todos os cards.
             decoration: BoxDecoration(
-              color: AppColors.card,
+              color: Colors.white,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: AppColors.primary.withValues(alpha: 0.28),
-                width: 1.8,
-              ),
               boxShadow: [
                 BoxShadow(
-                  color: AppColors.primary.withValues(alpha: 0.16),
-                  blurRadius: 16,
-                  spreadRadius: 1,
-                  offset: const Offset(0, 5),
+                  color: AppColors.primary.withValues(alpha: 0.06),
+                  blurRadius: 12,
+                  offset: const Offset(0, 3),
                 ),
               ],
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Cabeçalho: ícone e título.
-                Row(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: Container(
+                decoration: BoxDecoration(
+                  border: Border.all(color: AppColors.primary, width: 1),
+                ),
+                child: Column(
                   children: [
-                    Icon(
-                      item.icon,
-                      size: titleSize + 4,
-                      color: AppColors.textSecondary,
-                    ),
-                    const SizedBox(width: 8),
+                    Container(height: 6, color: corDestaque),
                     Expanded(
-                      child: Text(
-                        item.title,
-                        maxLines: 2,
-                        softWrap: true,
-                        style: TextStyle(
-                          fontSize: titleSize,
-                          color: AppColors.textSecondary,
-                          fontWeight: FontWeight.w600,
+                      child: Padding(
+                        padding: EdgeInsets.all(cardPadding),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Cabeçalho: ícone e título.
+                            Row(
+                              children: [
+                                Icon(
+                                  item.icon,
+                                  size: titleSize + 4,
+                                  color: AppColors.primary,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    item.title,
+                                    maxLines: 2,
+                                    softWrap: true,
+                                    style: TextStyle(
+                                      fontSize: titleSize,
+                                      color: AppColors.primary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            SizedBox(height: altura * 0.04),
+
+                            // Valor principal + unidade. scaleDown evita cortar números longos.
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.baseline,
+                                textBaseline: TextBaseline.alphabetic,
+                                children: [
+                                  Text(
+                                    item.semDados ? '—' : item.valor,
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      fontSize: valueSize,
+                                      fontWeight: FontWeight.w800,
+                                      height: 1.1,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                  if (item.unidade != null &&
+                                      !item.semDados) ...[
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      item.unidade!,
+                                      style: TextStyle(
+                                        fontSize: valueSize * 0.4,
+                                        color: AppColors.textSecondary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+
+                            // Contexto do indicador.
+                            Text(
+                              item.semDados
+                                  ? 'Sem dados neste período'
+                                  : item.detalhe,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: detailSize,
+                                height: 1.25,
+                                color: AppColors.textSecondary,
+                                fontWeight: FontWeight.w400,
+                              ),
+                            ),
+                            // O aviso usa só o espaço que sobraria vazio: assim nunca empurra o
+                            // resto do cartão para fora, em nenhuma largura.
+                            if (avisos.isEmpty || compacto)
+                              const Spacer()
+                            else
+                              Expanded(
+                                child: _avisoDoCard(
+                                  avisos.join('. '),
+                                  avisoSize,
+                                ),
+                              ),
+
+                            // Rodapé: variação em destaque vs. período de comparação.
+                            if (variacao != null && !compacto)
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      variacao > 0
+                                          ? Icons.trending_up
+                                          : variacao < 0
+                                          ? Icons.trending_down
+                                          : Icons.trending_flat,
+                                      size: variationSize * 1.1,
+                                      color: corVariacao,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      Formatters.percentage(variacao),
+                                      style: TextStyle(
+                                        color: corVariacao,
+                                        fontSize: variationSize,
+                                        fontWeight: FontWeight.w800,
+                                        height: 1,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Text(
+                                      rotuloComparacao,
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        fontSize: comparacaoSize,
+                                        color: AppColors.textSecondary,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ),
                   ],
                 ),
-                SizedBox(height: altura * 0.04),
-
-                // Valor principal + unidade. scaleDown evita cortar números longos.
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Text(
-                        item.semDados ? '—' : item.valor,
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: valueSize,
-                          fontWeight: FontWeight.w800,
-                          height: 1.1,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      if (item.unidade != null && !item.semDados) ...[
-                        const SizedBox(width: 6),
-                        Text(
-                          item.unidade!,
-                          style: TextStyle(
-                            fontSize: valueSize * 0.4,
-                            color: AppColors.textSecondary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 6),
-
-                // Contexto do indicador.
-                Text(
-                  item.semDados ? 'Sem dados neste período' : item.detalhe,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: detailSize,
-                    height: 1.25,
-                    color: AppColors.textSecondary,
-                    fontWeight: FontWeight.w400,
-                  ),
-                ),
-                // O aviso usa só o espaço que sobraria vazio: assim nunca empurra o
-                // resto do cartão para fora, em nenhuma largura.
-                if (avisos.isEmpty)
-                  const Spacer()
-                else
-                  Expanded(child: _avisoDoCard(avisos.join('. '), avisoSize)),
-
-                // Rodapé: variação em destaque vs. período de comparação.
-                if (variacao != null)
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Icon(
-                          variacao > 0
-                              ? Icons.trending_up
-                              : variacao < 0
-                              ? Icons.trending_down
-                              : Icons.trending_flat,
-                          size: variationSize * 1.1,
-                          color: corVariacao,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          Formatters.percentage(variacao),
-                          style: TextStyle(
-                            color: corVariacao,
-                            fontSize: variationSize,
-                            fontWeight: FontWeight.w800,
-                            height: 1,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          rotuloComparacao,
-                          maxLines: 1,
-                          style: TextStyle(
-                            fontSize: comparacaoSize,
-                            color: AppColors.textSecondary,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
+              ),
             ),
           ),
         ),

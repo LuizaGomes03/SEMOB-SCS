@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_assets.dart';
 import '../../core/responsive/breakpoints.dart';
@@ -71,31 +72,40 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
     final isDesktop = Breakpoints.isDesktop(context);
+    final maxWidth = width >= Breakpoints.tvMin
+        ? 1560.0
+        : width >= Breakpoints.wideDesktopMin
+        ? 1200.0
+        : isDesktop
+        ? 960.0
+        : 440.0;
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
-          child: Container(
-            constraints: BoxConstraints(
-              maxWidth: isDesktop ? 960 : 440,
+    return Breakpoints.withLargeScreenTextScale(
+      context,
+      Scaffold(
+        backgroundColor: AppColors.background,
+        body: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24.0),
+            child: Container(
+              constraints: BoxConstraints(maxWidth: maxWidth),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.border),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.06),
+                    blurRadius: 20,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: isDesktop ? _buildDesktopLayout() : _buildMobileLayout(),
             ),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.border),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.06),
-                  blurRadius: 20,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: isDesktop ? _buildDesktopLayout() : _buildMobileLayout(),
           ),
         ),
       ),
@@ -139,19 +149,30 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 8),
                   const Text(
                     'Sistema institucional para gestão e análise da operação do transporte público municipal de São Caetano do Sul.',
-                    style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.5),
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 12,
+                      height: 1.5,
+                    ),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 20),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.primaryDark,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: const Text(
                       'Projeto Integrador TTI206 • SEMOB-SCS',
-                      style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
@@ -188,10 +209,7 @@ class _LoginScreenState extends State<LoginScreen> {
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: AppColors.border),
             ),
-            child: Image.asset(
-              AppAssets.logoPrefeitura,
-              fit: BoxFit.contain,
-            ),
+            child: Image.asset(AppAssets.logoPrefeitura, fit: BoxFit.contain),
           ),
           const SizedBox(height: 16),
           const Text(
@@ -244,16 +262,25 @@ class _LoginScreenState extends State<LoginScreen> {
               decoration: BoxDecoration(
                 color: AppColors.dangerBg,
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: AppColors.danger.withValues(alpha: 0.3)),
+                border: Border.all(
+                  color: AppColors.danger.withValues(alpha: 0.3),
+                ),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.error_outline, color: AppColors.danger, size: 16),
+                  const Icon(
+                    Icons.error_outline,
+                    color: AppColors.danger,
+                    size: 16,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       _errorMessage!,
-                      style: const TextStyle(color: AppColors.dangerText, fontSize: 11),
+                      style: const TextStyle(
+                        color: AppColors.dangerText,
+                        fontSize: 11,
+                      ),
                     ),
                   ),
                 ],
@@ -267,11 +294,16 @@ class _LoginScreenState extends State<LoginScreen> {
               labelText: 'E-mail Institucional',
               prefixIcon: Icon(Icons.email_outlined),
               border: OutlineInputBorder(),
-              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 12,
+              ),
             ),
             keyboardType: TextInputType.emailAddress,
             validator: (val) {
-              if (val == null || val.trim().isEmpty) return 'Informe seu e-mail institucional.';
+              if (val == null || val.trim().isEmpty) {
+                return 'Informe seu e-mail institucional.';
+              }
               if (!val.contains('@')) return 'Formato de e-mail inválido.';
               return null;
             },
@@ -286,13 +318,19 @@ class _LoginScreenState extends State<LoginScreen> {
               labelText: 'Senha de Acesso',
               prefixIcon: const Icon(Icons.lock_outline),
               border: const OutlineInputBorder(),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 12,
+              ),
               suffixIcon: IconButton(
                 icon: Icon(
-                  _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                  _obscurePassword
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
                   size: 20,
                 ),
-                onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                onPressed: () =>
+                    setState(() => _obscurePassword = !_obscurePassword),
               ),
             ),
             validator: (val) {
@@ -315,9 +353,15 @@ class _LoginScreenState extends State<LoginScreen> {
                 ? const SizedBox(
                     width: 20,
                     height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
                   )
-                : const Text('Entrar no Sistema', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                : const Text(
+                    'Entrar no Sistema',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                  ),
           ),
           const SizedBox(height: 24),
 
@@ -347,17 +391,27 @@ class _LoginScreenState extends State<LoginScreen> {
                   runSpacing: 6,
                   children: [
                     OutlinedButton(
-                      onPressed: () => _quickFill('luiza.gomes@semob.saocaetanodosul.sp.gov.br'),
+                      onPressed: () => _quickFill(
+                        'luiza.gomes@semob.saocaetanodosul.sp.gov.br',
+                      ),
                       style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 6,
+                        ),
                         textStyle: const TextStyle(fontSize: 11),
                       ),
                       child: const Text('Gestor Geral'),
                     ),
                     OutlinedButton(
-                      onPressed: () => _quickFill('fiscal.transporte@semob.saocaetanodosul.sp.gov.br'),
+                      onPressed: () => _quickFill(
+                        'fiscal.transporte@semob.saocaetanodosul.sp.gov.br',
+                      ),
                       style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 6,
+                        ),
                         textStyle: const TextStyle(fontSize: 11),
                       ),
                       child: const Text('Fiscal Operacional'),

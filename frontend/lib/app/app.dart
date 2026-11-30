@@ -169,7 +169,8 @@ class _SemobAppState extends State<SemobApp> {
     final periodo = _periodoConsulta(data);
     if (periodo.inicio == periodo.fim) return _dataReferenciaLabel();
 
-    final intervalo = '${_formatDate(periodo.inicio)} – ${_formatDate(periodo.fim)}';
+    final intervalo =
+        '${_formatDate(periodo.inicio)} – ${_formatDate(periodo.fim)}';
     final nome = switch (_selectedPeriod) {
       'semana' => 'Semana: ',
       'mes' || 'mês' => 'Mês: ',
@@ -395,7 +396,6 @@ class _SemobAppState extends State<SemobApp> {
           children: [
             _InstitutionalHeader(
               onOpenReport: _openReport,
-              showHomeControls: !isInvestigation,
               selectedPeriod: _selectedPeriod,
               customPeriodLabel: _periodLabel(),
               isRefreshing: _isRefreshing,
@@ -449,13 +449,17 @@ class _SemobAppState extends State<SemobApp> {
             ? 14.0
             : width < 1000
             ? 22.0
-            : 28.0;
+            : width < 1600
+            ? 32.0
+            : width < 2200
+            ? 42.0
+            : 56.0;
         final fonte = width < 600 ? 13.0 : 15.0;
 
         return Padding(
           padding: EdgeInsets.only(top: 12, left: margem, right: margem),
           child: Align(
-            alignment: Alignment.centerRight,
+            alignment: Alignment.centerLeft,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
               decoration: BoxDecoration(
@@ -536,7 +540,6 @@ class _SemobAppState extends State<SemobApp> {
 class _InstitutionalHeader extends StatelessWidget {
   static const _headerButtonColor = Color(0xFF5273B0);
 
-  final bool showHomeControls;
   final String selectedPeriod;
   final String customPeriodLabel;
   final bool isRefreshing;
@@ -548,7 +551,6 @@ class _InstitutionalHeader extends StatelessWidget {
   final String iniciaisUsuario;
 
   const _InstitutionalHeader({
-    required this.showHomeControls,
     required this.selectedPeriod,
     required this.customPeriodLabel,
     required this.isRefreshing,
@@ -589,7 +591,7 @@ class _InstitutionalHeader extends StatelessWidget {
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final compact = constraints.maxWidth < 1180;
+          final compact = constraints.maxWidth < 1320;
 
           if (compact) {
             return _buildCompactHeader(context, screenWidth);
@@ -609,11 +611,9 @@ class _InstitutionalHeader extends StatelessWidget {
                 color: Colors.white.withValues(alpha: 0.28),
               ),
               const Spacer(),
-              if (showHomeControls) ...[
-                _buildControls(context),
-                const SizedBox(width: 12),
-              ],
-              _buildProfileSettingsButton(),
+              _buildControls(context),
+              const SizedBox(width: 12),
+              _buildProfileSettingsButton(context),
             ],
           );
         },
@@ -621,9 +621,7 @@ class _InstitutionalHeader extends StatelessWidget {
     );
   }
 
-  /// Logo sobre fundo branco (contraste com o azul) e com tamanho por tela.
-  /// A altura manda; a largura acompanha a proporção da imagem, limitada
-  /// por [larguraMaxima] para não empurrar os botões.
+  /// Recorta o logo horizontal e preserva o fundo institucional do asset.
   Widget _buildLogo({
     required double alturaImagem,
     required double larguraMaxima,
@@ -635,24 +633,14 @@ class _InstitutionalHeader extends StatelessWidget {
 
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: larguraMaxima),
-      child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: alturaImagem * 0.25,
-          vertical: alturaImagem * 0.15,
-        ),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: ClipRect(
-          child: Image.asset(
-            'assets/images/logo_semob_scs.png',
-            width: larguraInterna,
-            height: recorteAltura * escala,
-            fit: BoxFit.cover,
-            alignment: Alignment.center,
-            filterQuality: FilterQuality.high,
-          ),
+      child: ClipRect(
+        child: Image.asset(
+          'assets/images/logo_semob_scs.png',
+          width: larguraInterna,
+          height: recorteAltura * escala,
+          fit: BoxFit.cover,
+          alignment: Alignment.center,
+          filterQuality: FilterQuality.high,
         ),
       ),
     );
@@ -661,9 +649,9 @@ class _InstitutionalHeader extends StatelessWidget {
   Widget _buildControls(BuildContext context, {bool compact = false}) {
     final screenWidth = MediaQuery.sizeOf(context).width;
     final controlHeight = screenWidth >= 2200
-        ? 62.0
+        ? 64.0
         : screenWidth >= 1600
-        ? 54.0
+        ? 56.0
         : 42.0;
     final actionWidth = screenWidth >= 2200
         ? 168.0
@@ -678,9 +666,11 @@ class _InstitutionalHeader extends StatelessWidget {
         ? 26.0
         : 18.0;
     final labelSize = screenWidth >= 2200
-        ? 23.0
+        ? 22.0
         : screenWidth >= 1600
-        ? 18.0
+        ? 16.0
+        : screenWidth < 600
+        ? 12.0
         : 14.0;
 
     return Wrap(
@@ -707,14 +697,12 @@ class _InstitutionalHeader extends StatelessWidget {
             style: TextStyle(fontSize: labelSize, fontWeight: FontWeight.w800),
           ),
           style: OutlinedButton.styleFrom(
-            backgroundColor: _headerButtonColor,
+            backgroundColor: Colors.transparent,
             foregroundColor: Colors.white,
-            side: const BorderSide(color: Colors.white, width: 1.2),
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.7)),
             minimumSize: Size(actionWidth, controlHeight),
             fixedSize: Size(actionWidth, controlHeight),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
+            shape: const StadiumBorder(),
           ),
         ),
         OutlinedButton.icon(
@@ -725,21 +713,26 @@ class _InstitutionalHeader extends StatelessWidget {
             style: TextStyle(fontSize: labelSize, fontWeight: FontWeight.w800),
           ),
           style: OutlinedButton.styleFrom(
-            backgroundColor: _headerButtonColor,
+            backgroundColor: Colors.transparent,
             foregroundColor: Colors.white,
-            side: const BorderSide(color: Colors.white, width: 1.2),
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.7)),
             minimumSize: Size(actionWidth, controlHeight),
             fixedSize: Size(actionWidth, controlHeight),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
+            shape: const StadiumBorder(),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildProfileSettingsButton({bool compact = false}) {
+  Widget _buildProfileSettingsButton(BuildContext context) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final diameter = screenWidth >= 2200
+        ? 64.0
+        : screenWidth >= 1600
+        ? 54.0
+        : 42.0;
+
     return Tooltip(
       message: 'Perfil e Configurações',
       child: Material(
@@ -749,23 +742,19 @@ class _InstitutionalHeader extends StatelessWidget {
           onTap: onOpenSettings,
           customBorder: const CircleBorder(),
           child: Container(
-            width: 42,
-            height: 42,
+            width: diameter,
+            height: diameter,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.16),
+              color: const Color(0xFFFFC928),
               shape: BoxShape.circle,
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.35),
-                width: 1.5,
-              ),
             ),
             child: Text(
               iniciaisUsuario,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
+              style: TextStyle(
+                color: const Color(0xFF183B70),
+                fontSize: screenWidth >= 2200 ? 20 : 15,
+                fontWeight: FontWeight.w900,
               ),
             ),
           ),
@@ -775,7 +764,6 @@ class _InstitutionalHeader extends StatelessWidget {
   }
 
   Widget _buildCompactHeader(BuildContext context, double screenWidth) {
-    // Logo um pouco menor no celular, média no tablet/notebook pequeno.
     final alturaLogo = screenWidth < 600 ? 52.0 : 62.0;
 
     return Column(
@@ -792,25 +780,11 @@ class _InstitutionalHeader extends StatelessWidget {
                 ),
               ),
             ),
-            if (showHomeControls)
-              IconButton(
-                tooltip: 'Gerar relatório',
-                onPressed: onOpenReport,
-                icon: const Icon(
-                  Icons.description_outlined,
-                  color: Colors.white,
-                ),
-              ),
-            const SizedBox(width: 6),
-            _buildProfileSettingsButton(compact: true),
+            _buildProfileSettingsButton(context),
           ],
         ),
-        if (showHomeControls) ...[
-          const SizedBox(height: 10),
-          // Em telas pequenas, os controles quebram em linhas em vez de
-          // exigir rolagem horizontal para encontrar os botões.
-          _buildControls(context, compact: true),
-        ],
+        const SizedBox(height: 10),
+        _buildControls(context, compact: true),
       ],
     );
   }
@@ -824,51 +798,50 @@ class _InstitutionalHeader extends StatelessWidget {
     ];
 
     final screenWidth = MediaQuery.sizeOf(context).width;
-    final optionWidth = screenWidth >= 2200
-        ? 190.0
+    final optionWidths = screenWidth >= 2200
+        ? const [110.0, 136.0, 104.0, 180.0]
         : screenWidth >= 1600
-        ? 150.0
-        : screenWidth < 360
-        ? 66.0
-        : screenWidth < 430
-        ? 74.0
-        : screenWidth < 600
-        ? 82.0
-        : screenWidth < 900
-        ? 92.0
-        : 108.0;
+        ? const [82.0, 112.0, 82.0, 150.0]
+        : screenWidth >= 900
+        ? const [72.0, 90.0, 68.0, 126.0]
+        : screenWidth >= 600
+        ? const [70.0, 84.0, 64.0, 116.0]
+        : screenWidth >= 430
+        ? const [62.0, 72.0, 60.0, 106.0]
+        : const [56.0, 65.0, 56.0, 94.0];
 
     final controlHeight = screenWidth >= 2200
-        ? 82.0
+        ? 70.0
         : screenWidth >= 1600
-        ? 66.0
+        ? 56.0
         : 42.0;
-    final optionHeight = controlHeight - 6;
+    final optionHeight = controlHeight - 8;
     final fontSize = screenWidth >= 2200
-        ? 17.0
+        ? 18.0
         : screenWidth >= 1600
         ? 15.0
         : screenWidth < 360
-        ? 11.5
-        : 12.5;
+        ? 10.5
+        : screenWidth < 600
+        ? 12.0
+        : 14.0;
 
     return Container(
       height: controlHeight,
-      padding: const EdgeInsets.all(3),
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: _headerButtonColor,
-        borderRadius: BorderRadius.circular(11),
-        border: const Border.fromBorderSide(
-          BorderSide(color: Colors.white, width: 1.2),
-        ),
+        borderRadius: BorderRadius.circular(30),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        children: options.map((option) {
+        children: options.asMap().entries.map((entry) {
+          final index = entry.key;
+          final option = entry.value;
           final selected = selectedPeriod == option.$1;
 
           return InkWell(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(24),
             onTap: () {
               if (option.$1 == 'personalizado') {
                 onOpenCustomPeriod(context);
@@ -877,15 +850,12 @@ class _InstitutionalHeader extends StatelessWidget {
               }
             },
             child: Container(
-              width: optionWidth,
+              width: optionWidths[index],
               height: optionHeight,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: selected ? Colors.white : _headerButtonColor,
-                borderRadius: BorderRadius.circular(8),
-                border: selected
-                    ? null
-                    : Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                borderRadius: BorderRadius.circular(24),
               ),
               child: Text(
                 selected && option.$1 == 'personalizado'
