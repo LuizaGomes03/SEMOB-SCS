@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../models/usuario.dart';
 
 class ConfiguracoesScreen extends StatefulWidget {
+  /// Quem está logado: o card de perfil mostra nome, e-mail e perfil daqui.
+  final Usuario usuario;
   final double textScale;
   final bool isHighContrast;
   final bool isEnhancedFocus;
@@ -14,6 +17,7 @@ class ConfiguracoesScreen extends StatefulWidget {
 
   const ConfiguracoesScreen({
     super.key,
+    required this.usuario,
     required this.textScale,
     required this.isHighContrast,
     required this.isEnhancedFocus,
@@ -189,9 +193,9 @@ class _ConfiguracoesScreenState extends State<ConfiguracoesScreen> {
                                     ),
                                   ],
                                 ),
-                                child: const Text(
-                                  'LG',
-                                  style: TextStyle(
+                                child: Text(
+                                  widget.usuario.iniciais,
+                                  style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 20,
                                     fontWeight: FontWeight.w800,
@@ -203,9 +207,9 @@ class _ConfiguracoesScreenState extends State<ConfiguracoesScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text(
-                                      'Luiza Gomes',
-                                      style: TextStyle(
+                                    Text(
+                                      widget.usuario.nome,
+                                      style: const TextStyle(
                                         fontSize: 18,
                                         fontWeight: FontWeight.w800,
                                         color: AppColors.textPrimary,
@@ -258,7 +262,7 @@ class _ConfiguracoesScreenState extends State<ConfiguracoesScreen> {
                             _buildDataField(
                               icon: Icons.email_outlined,
                               label: 'E-mail Funcional',
-                              value: 'luiza.gomes@semob.saocaetanodosul.sp.gov.br',
+                              value: widget.usuario.email,
                               width: isNarrow ? constraints.maxWidth : 300,
                             ),
                             _buildDataField(
@@ -270,7 +274,7 @@ class _ConfiguracoesScreenState extends State<ConfiguracoesScreen> {
                             _buildDataField(
                               icon: Icons.shield_outlined,
                               label: 'Nível de Privilégio',
-                              value: 'Gestor Municipal (Acesso Total)',
+                              value: widget.usuario.perfilDescricao,
                               width: isNarrow ? constraints.maxWidth : 260,
                             ),
                             _buildDataField(

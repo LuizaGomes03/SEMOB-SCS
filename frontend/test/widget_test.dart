@@ -10,8 +10,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:semob_scs/app/app.dart';
 import 'package:semob_scs/core/constants/app_colors.dart';
 import 'package:semob_scs/core/responsive/breakpoints.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  // O app lê a sessão salva ao abrir. Nos testes não existe o armazenamento
+  // do aparelho: começa vazio, ou seja, sem ninguém logado (abre no login).
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   testWidgets('SemobApp smoke test on default viewport', (
     WidgetTester tester,
   ) async {

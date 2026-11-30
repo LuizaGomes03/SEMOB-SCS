@@ -2,13 +2,22 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_assets.dart';
 import '../../core/responsive/breakpoints.dart';
+import '../../services/auth_service.dart';
+import '../../services/operacao_api.dart';
 
 class LoginScreen extends StatefulWidget {
+  final AuthService auth;
   final VoidCallback onLoginSuccess;
+
+  /// Mostrada no aviso de erro ao abrir, por exemplo "Sessão expirada. Faça
+  /// login novamente." quando o app voltou para cá por causa de um 401.
+  final String? mensagemInicial;
 
   const LoginScreen({
     super.key,
+    required this.auth,
     required this.onLoginSuccess,
+    this.mensagemInicial,
   });
 
   @override
@@ -17,13 +26,12 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController(
-    text: 'luiza.gomes@semob.saocaetanodosul.sp.gov.br',
-  );
-  final _passwordController = TextEditingController(text: 'semob2026');
+  // Começam vazios: os atalhos de demonstração abaixo preenchem quando preciso.
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
   bool _obscurePassword = true;
   bool _isLoading = false;
-  String? _errorMessage;
+  late String? _errorMessage = widget.mensagemInicial;
 
   @override
   void dispose() {
@@ -32,16 +40,24 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _submit() async {
+  Future<void> _submit() async {
     setState(() => _errorMessage = null);
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
-    await Future.delayed(const Duration(milliseconds: 600));
-
-    if (mounted) {
-      setState(() => _isLoading = false);
+    try {
+      await widget.auth.login(_emailController.text, _passwordController.text);
+      if (!mounted) return;
+      // Não desliga o _isLoading: o app troca esta tela pelo dashboard.
       widget.onLoginSuccess();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      // A mensagem vem pronta: "E-mail ou senha inválidos." da API, ou
+      // "Não foi possível conectar à API (...)" quando o back-end não responde.
+      setState(() {
+        _isLoading = false;
+        _errorMessage = e.mensagem;
+      });
     }
   }
 

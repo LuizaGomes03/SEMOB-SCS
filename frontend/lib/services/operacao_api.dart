@@ -25,43 +25,81 @@ class ApiException implements Exception {
   String toString() => mensagem;
 }
 
+/// Espera a [requisicao] e devolve o corpo JSON. Erros de conexão, timeout,
+/// resposta que não é JSON e status diferente de 200 viram ApiException, com
+/// a mensagem do campo "erro" da API quando ela manda uma.
+///
+/// Fica fora da classe porque o AuthService (login e /auth/me) usa o mesmo
+/// tratamento, e assim as mensagens de erro são iguais no app inteiro.
+Future<dynamic> requisitarApi(Future<http.Response> requisicao, Uri uri) async {
+  final http.Response resposta;
+  try {
+    resposta = await requisicao.timeout(const Duration(seconds: 15));
+  } on TimeoutException {
+    throw ApiException('A API demorou demais para responder.');
+  } catch (_) {
+    throw ApiException('Não foi possível conectar à API ($uri).');
+  }
+
+  dynamic corpo;
+  try {
+    // utf8.decode: sem isso, acentos ("Não") podem chegar quebrados.
+    corpo = jsonDecode(utf8.decode(resposta.bodyBytes));
+  } on FormatException {
+    throw ApiException(
+      'Resposta inválida da API (status ${resposta.statusCode}).',
+      statusCode: resposta.statusCode,
+    );
+  }
+
+  if (resposta.statusCode != 200) {
+    final erro = corpo is Map && corpo['erro'] is String
+        ? corpo['erro'] as String
+        : 'Erro ${resposta.statusCode} na API.';
+    throw ApiException(erro, statusCode: resposta.statusCode);
+  }
+
+  return corpo;
+}
+
 class OperacaoApi {
-  OperacaoApi({http.Client? client}) : _client = client ?? http.Client();
+  /// [token]: função que devolve o token atual (ou null). É uma função, e não
+  /// o texto do token, porque o token muda (login, logout) e a OperacaoApi é
+  /// criada uma vez só: assim cada chamada lê o valor do momento.
+  ///
+  /// [onNaoAutorizado]: chamada quando qualquer rota responde 401 (token
+  /// vencido ou inválido). O app usa para apagar a sessão e voltar ao login,
+  /// num ponto só, em vez de cada tela tratar o 401.
+  ///
+  /// "this._token" num parâmetro nomeado: quem chama escreve "token:" (sem o
+  /// sublinhado), e o valor vai direto para o campo privado.
+  OperacaoApi({http.Client? client, this._token, this._onNaoAutorizado})
+    : _client = client ?? http.Client();
 
   final http.Client _client;
+  final String? Function()? _token;
+  final void Function()? _onNaoAutorizado;
 
   Future<dynamic> _get(String caminho, [Map<String, String>? query]) async {
     final uri = Uri.parse('${ApiConfig.baseUrl}$caminho')
         .replace(queryParameters: query);
 
-    final http.Response resposta;
+    final token = _token?.call();
     try {
-      resposta = await _client.get(uri).timeout(const Duration(seconds: 15));
-    } on TimeoutException {
-      throw ApiException('A API demorou demais para responder.');
-    } catch (_) {
-      throw ApiException('Não foi possível conectar à API ($uri).');
-    }
-
-    dynamic corpo;
-    try {
-      // utf8.decode: sem isso, acentos ("Não") podem chegar quebrados.
-      corpo = jsonDecode(utf8.decode(resposta.bodyBytes));
-    } on FormatException {
-      throw ApiException(
-        'Resposta inválida da API (status ${resposta.statusCode}).',
-        statusCode: resposta.statusCode,
+      return await requisitarApi(
+        _client.get(
+          uri,
+          // Sem token, nem manda o cabeçalho: a API responde 401 do mesmo jeito.
+          headers: {if (token != null) 'Authorization': 'Bearer $token'},
+        ),
+        uri,
       );
+    } on ApiException catch (e) {
+      // Avisa o app e relança: a tela que pediu ainda recebe o erro (e, como
+      // vai sair da árvore, o "if (!mounted)" dela descarta o resultado).
+      if (e.statusCode == 401) _onNaoAutorizado?.call();
+      rethrow;
     }
-
-    if (resposta.statusCode != 200) {
-      final erro = corpo is Map && corpo['erro'] is String
-          ? corpo['erro'] as String
-          : 'Erro ${resposta.statusCode} na API.';
-      throw ApiException(erro, statusCode: resposta.statusCode);
-    }
-
-    return corpo;
   }
 
   Future<UltimaData> ultimaData() async {

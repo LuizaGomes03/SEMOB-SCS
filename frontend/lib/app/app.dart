@@ -8,10 +8,15 @@ import '../core/utils/periodo.dart';
 import '../screens/dashboard/dashboard_screen.dart';
 import '../screens/detalhes/detalhes_screen.dart';
 import '../screens/configuracoes/configuracoes_screen.dart';
+import '../screens/login/login_screen.dart';
 import '../screens/relatorio/relatorio_screen.dart';
+import '../services/auth_service.dart';
 import '../services/operacao_api.dart';
 import '../widgets/common/erro_carregamento.dart';
 import 'theme/app_theme.dart';
+
+/// verificando: conferindo com a API o token salvo no aparelho (só ao abrir).
+enum _EstadoSessao { verificando, deslogado, logado }
 
 class SemobApp extends StatefulWidget {
   const SemobApp({super.key});
@@ -24,10 +29,27 @@ class _SemobAppState extends State<SemobApp> {
   String _selectedPeriod = 'hoje';
   DateTimeRange? _customRange;
   bool _isRefreshing = false;
-  final OperacaoApi _api = OperacaoApi();
+  final AuthService _auth = AuthService();
+
+  // late: o construtor usa _auth e _sessaoExpirada, que só existem depois que
+  // o objeto foi criado. Com late, a OperacaoApi é criada no primeiro uso.
+  late final OperacaoApi _api = OperacaoApi(
+    token: () => _auth.token,
+    onNaoAutorizado: _sessaoExpirada,
+  );
   final GlobalKey<ScaffoldMessengerState> _messengerKey =
       GlobalKey<ScaffoldMessengerState>();
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+
+  _EstadoSessao _estado = _EstadoSessao.verificando;
+
+  /// Mensagem que a tela de login mostra ao abrir ("Sessão expirada...").
+  String? _mensagemLogin;
+
+  /// Muda a cada logout. Uma busca que começou numa sessão e termina depois
+  /// do logout compara o número e descarta o resultado, para não preencher a
+  /// tela do próximo usuário com dados da sessão anterior.
+  int _sessao = 0;
 
   DateTime? _ultimaData;
 
@@ -38,13 +60,68 @@ class _SemobAppState extends State<SemobApp> {
   @override
   void initState() {
     super.initState();
+    // A busca de última data e feriados não roda mais aqui: todas as rotas de
+    // dados exigem token, e ao abrir o app ainda não se sabe se há um válido.
+    // Ela roda em _entrar, depois que a sessão foi confirmada.
+    _restaurarSessao();
+  }
+
+  Future<void> _restaurarSessao() async {
+    final ok = await _auth.restaurarSessao();
+    if (!mounted) return;
+    if (ok) {
+      _entrar();
+    } else {
+      setState(() => _estado = _EstadoSessao.deslogado);
+    }
+  }
+
+  /// Depois do login (ou da sessão restaurada): mostra o dashboard e só então
+  /// busca os dados, já com o token.
+  void _entrar() {
+    setState(() {
+      _estado = _EstadoSessao.logado;
+      _mensagemLogin = null;
+    });
     _carregarUltimaDataEFeriados();
+  }
+
+  /// Chamado pela OperacaoApi quando uma rota responde 401.
+  void _sessaoExpirada() {
+    _encerrarSessao(mensagem: 'Sessão expirada. Faça login novamente.');
+  }
+
+  /// Logout (pelo botão ou por 401): apaga a sessão, fecha as telas abertas
+  /// por cima (configurações, relatório) e volta ao login com o estado do
+  /// dashboard zerado.
+  Future<void> _encerrarSessao({String? mensagem}) async {
+    // O dashboard dispara várias buscas ao mesmo tempo; com o token vencido,
+    // todas voltam 401 e chamam isto. Só a primeira faz o trabalho.
+    if (_estado != _EstadoSessao.logado) return;
+
+    _sessao++;
+    _navigatorKey.currentState?.popUntil((rota) => rota.isFirst);
+    setState(() {
+      _estado = _EstadoSessao.deslogado;
+      _mensagemLogin = mensagem;
+      _selectedPeriod = 'hoje';
+      _customRange = null;
+      _selectedInvestigationType = null;
+      _ultimaData = null;
+      _erroUltimaData = null;
+      _isRefreshing = false;
+    });
+    // Os widgets do dashboard e dos detalhes saem da árvore com a troca para
+    // o login e levam junto os dados que tinham carregado. O próximo login
+    // cria tudo do zero.
+    await _auth.logout();
   }
 
   /// Busca a última data e os feriados. Devolve true se conseguiu os dois e
   /// uma data válida. Nenhuma tela aparece antes: _ultimaData só é preenchida
   /// aqui, depois que as duas respostas chegaram.
   Future<bool> _carregarUltimaDataEFeriados() async {
+    final sessao = _sessao;
     try {
       // As duas buscas começam juntas (cada chamada já dispara a requisição) e
       // o Future.wait espera as duas: o tempo total é o da mais lenta, não a
@@ -56,9 +133,10 @@ class _SemobAppState extends State<SemobApp> {
       // Já terminaram: estes awaits só pegam o valor, com o tipo certo (a lista
       // do Future.wait é List<Object>, e precisaria de cast).
       final resposta = await ultimaData;
+      // A sessão acabou enquanto esperava: o resultado não é mais de ninguém.
+      if (!mounted || sessao != _sessao) return false;
       definirFeriados(await feriados);
 
-      if (!mounted) return false;
       setState(() {
         _ultimaData = resposta.ultimaData;
         _erroUltimaData = resposta.ultimaData == null
@@ -67,7 +145,7 @@ class _SemobAppState extends State<SemobApp> {
       });
       return resposta.ultimaData != null;
     } on ApiException catch (e) {
-      if (!mounted) return false;
+      if (!mounted || sessao != _sessao) return false;
       setState(() => _erroUltimaData = e.mensagem);
       return false;
     }
@@ -137,7 +215,9 @@ class _SemobAppState extends State<SemobApp> {
 
     final ok = await _carregarUltimaDataEFeriados();
 
-    if (!mounted) return;
+    // Se voltou 401, já estamos no login: nada de snackbar de "não foi
+    // possível atualizar" por cima dele.
+    if (!mounted || _estado != _EstadoSessao.logado) return;
 
     setState(() {
       _isRefreshing = false;
@@ -241,6 +321,9 @@ class _SemobAppState extends State<SemobApp> {
             setState(() => _isEnhancedFocus = !_isEnhancedFocus);
           },
           onClose: () => _navigatorKey.currentState?.pop(),
+          // A tela só abre com alguém logado: o "!" só satisfaz o tipo.
+          usuario: _auth.usuario!,
+          onLogout: _encerrarSessao,
         ),
       ),
     );
@@ -266,7 +349,18 @@ class _SemobAppState extends State<SemobApp> {
           child: child!,
         );
       },
-      home: _buildShell(),
+      home: switch (_estado) {
+        _EstadoSessao.verificando => const Scaffold(
+          backgroundColor: AppColors.background,
+          body: Center(child: CircularProgressIndicator()),
+        ),
+        _EstadoSessao.deslogado => LoginScreen(
+          auth: _auth,
+          mensagemInicial: _mensagemLogin,
+          onLoginSuccess: _entrar,
+        ),
+        _EstadoSessao.logado => _buildShell(),
+      },
     );
   }
 
@@ -299,6 +393,7 @@ class _SemobAppState extends State<SemobApp> {
               onOpenCustomPeriod: (dialogContext) =>
                   _selectCustomPeriod(dialogContext),
               onOpenSettings: _openSettings,
+              iniciaisUsuario: _auth.usuario?.iniciais ?? '',
             ),
             if (!isInvestigation) _buildSeloDataReferencia(),
             Expanded(
@@ -425,6 +520,7 @@ class _InstitutionalHeader extends StatelessWidget {
   final ValueChanged<BuildContext> onOpenCustomPeriod;
   final VoidCallback onOpenSettings;
   final VoidCallback onOpenReport;
+  final String iniciaisUsuario;
 
   const _InstitutionalHeader({
     required this.showHomeControls,
@@ -436,6 +532,7 @@ class _InstitutionalHeader extends StatelessWidget {
     required this.onOpenCustomPeriod,
     required this.onOpenSettings,
     required this.onOpenReport,
+    required this.iniciaisUsuario,
   });
 
   @override
@@ -638,9 +735,9 @@ class _InstitutionalHeader extends StatelessWidget {
                 width: 1.5,
               ),
             ),
-            child: const Text(
-              'LG',
-              style: TextStyle(
+            child: Text(
+              iniciaisUsuario,
+              style: const TextStyle(
                 color: Colors.white,
                 fontSize: 13,
                 fontWeight: FontWeight.w800,
