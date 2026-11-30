@@ -4,24 +4,28 @@
   "description": "",
   "main": "dist/server.js",
   "scripts": {
-    "test": "tsx --test tests/datas.test.ts tests/dias.test.ts tests/indicadores.test.ts tests/porHora.test.ts tests/porLinha.test.ts",
+    "test": "tsx --test tests/datas.test.ts tests/dias.test.ts tests/indicadores.test.ts tests/porHora.test.ts tests/porLinha.test.ts tests/auth.test.ts",
     "dev": "tsx watch server.ts",
     "build": "tsc",
-    "start": "node dist/server.js"
+    "start": "node dist/server.js",
+    "seed:usuarios": "tsx src/scripts/seedUsuarios.ts"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.10.1",
     "morgan": "^1.12.1"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
     "@types/morgan": "^1.9.10",
     "@types/node": "^26.5.1",
     "tsx": "^4.23.13",
