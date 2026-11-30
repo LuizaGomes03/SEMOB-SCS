@@ -1031,6 +1031,10 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
                 feriados: dados.feriados,
                 color: AppColors.primary,
                 secondaryColor: const Color(0xFF7FA2D4),
+                // No financeiro os valores são reais: o eixo mostra "R$ 37.920".
+                formatarEixoY: _type == InvestigationType.financeiro
+                    ? _reaisSemCentavos
+                    : null,
               ),
             ),
             ..._legendaFeriados(dados),
@@ -1547,7 +1551,7 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
           icon: Icons.attach_money,
           analysisTitle: 'Evolução financeira',
           analysisDescription:
-              'Compare a arrecadação ao longo do período operacional.',
+              'Créditos vendidos por dia no período.',
         );
     }
   }
@@ -1754,8 +1758,8 @@ class _SaldoCreditosSectionState extends State<_SaldoCreditosSection> {
       const SizedBox(height: 10),
       const Text(
         'O saldo é uma foto do fim do dia e não se soma de um dia para o outro. '
-        'Por isso o período mostra o saldo do primeiro e do último dia, e não um '
-        'total.',
+        'Por isso o bloco mostra o saldo de antes do início do período e o do fim '
+        'do último dia, e não um total.',
         style: TextStyle(
           fontSize: 12,
           height: 1.45,
@@ -2934,6 +2938,10 @@ class _SerieGrafico {
 /// "78,5" e "479,6": uma casa decimal com vírgula, no padrão brasileiro.
 final _umDecimal = NumberFormat('#,##0.0', 'pt_BR');
 
+/// "R$ 37.920": sem centavos, que no eixo só ocupariam espaço. Formatters.currency
+/// sempre põe os centavos, por isso o número vem do Formatters.number.
+String _reaisSemCentavos(double valor) => 'R\$ ${Formatters.number(valor)}';
+
 /// Com muitos pontos (24 horas, um mês) os rótulos se sobrepõem. Mostra no
 /// máximo uns 8, espaçados por igual, sempre com o primeiro e o último. O
 /// penúltimo visível precisa ficar a um passo inteiro do último para não colar.
@@ -2981,6 +2989,9 @@ class _Chart extends StatelessWidget {
   final Color color;
   final Color secondaryColor;
 
+  /// Texto das marcas do eixo Y. null: o número sem casas decimais.
+  final String Function(double)? formatarEixoY;
+
   const _Chart({
     required this.type,
     required this.values,
@@ -2988,6 +2999,7 @@ class _Chart extends StatelessWidget {
     required this.feriados,
     required this.color,
     required this.secondaryColor,
+    this.formatarEixoY,
   });
 
   @override
@@ -3002,6 +3014,7 @@ class _Chart extends StatelessWidget {
       labels: labels,
       feriados: feriados,
       color: color,
+      formatarEixoY: formatarEixoY,
     );
 
     switch (type) {
@@ -3011,6 +3024,8 @@ class _Chart extends StatelessWidget {
           labels: labels,
           feriados: feriados,
           color: color,
+          // O mesmo texto do eixo do gráfico de linha ("R$ 15.230" no financeiro).
+          formatarValor: formatarEixoY,
         );
       case _ChartType.linha:
       case _ChartType.pizza:
@@ -3025,23 +3040,25 @@ class _LineChart extends StatelessWidget {
   final List<String> labels;
   final List<String?> feriados;
   final Color color;
+  final String Function(double)? formatarEixoY;
 
   const _LineChart({
     required this.values,
     required this.labels,
     required this.feriados,
     required this.color,
+    this.formatarEixoY,
   });
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, area) {
+        final margemEsquerda =
+            _LineChartPainter.margemEsquerdaPara(values, formatarEixoY);
         final largura = math.max(
           0.0,
-          area.maxWidth -
-              _LineChartPainter.margemEsquerda -
-              _LineChartPainter.margemDireita,
+          area.maxWidth - margemEsquerda - _LineChartPainter.margemDireita,
         );
         final passo = largura / math.max(1, values.length - 1);
         // O ponto é pequeno demais para acertar com o dedo: a área do tooltip é a
@@ -3056,13 +3073,14 @@ class _LineChart extends StatelessWidget {
                 labels: labels,
                 feriados: feriados,
                 color: color,
+                formatarEixoY: formatarEixoY,
               ),
               child: const SizedBox.expand(),
             ),
             for (var i = 0; i < values.length; i++)
               if (_temMarcaDeFeriado(feriados, values, i))
                 Positioned(
-                  left: _LineChartPainter.margemEsquerda +
+                  left: margemEsquerda +
                       passo * i -
                       larguraDica / 2,
                   top: 0,
@@ -3087,11 +3105,15 @@ class _BarChart extends StatelessWidget {
   final List<String?> feriados;
   final Color color;
 
+  /// Texto do número em cima da barra. null: o número sem casas decimais.
+  final String Function(double)? formatarValor;
+
   const _BarChart({
     required this.values,
     required this.labels,
     required this.feriados,
     required this.color,
+    this.formatarValor,
   });
 
   @override
@@ -3130,7 +3152,8 @@ class _BarChart extends StatelessWidget {
                   children: [
                     _rotulo(
                       mostrar && value != null
-                          ? value.toStringAsFixed(0)
+                          ? formatarValor?.call(value) ??
+                              value.toStringAsFixed(0)
                           : '',
                       AppColors.textSecondary,
                     ),
@@ -3206,24 +3229,56 @@ class _BarChart extends StatelessWidget {
 
 class _LineChartPainter extends CustomPainter {
   // Públicas porque os tooltips precisam achar o x de cada ponto do mesmo jeito.
-  static const margemEsquerda = 42.0;
+  static const _margemEsquerdaPadrao = 42.0;
   static const margemDireita = 12.0;
+
+  /// Espaço à esquerda do gráfico, onde ficam as marcas do eixo Y. Com o número
+  /// puro, os 42 px de sempre. Com um formatador (o "R$ 15.230" do financeiro),
+  /// mede o rótulo mais largo, que é o do máximo, para ele caber inteiro sem
+  /// avançar sobre o espaçamento do card. Pública e estática porque o widget
+  /// usa a mesma conta para posicionar os tooltips de feriado.
+  static double margemEsquerdaPara(
+    List<double?> values,
+    String Function(double)? formatarEixoY,
+  ) {
+    final presentes = values.whereType<double>();
+    if (formatarEixoY == null || presentes.isEmpty) {
+      return _margemEsquerdaPadrao;
+    }
+
+    final rotulo = TextPainter(
+      text: TextSpan(
+        text: formatarEixoY(presentes.reduce(math.max)),
+        style: _estiloEixoY,
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    // 7 px entre o rótulo e a grade (o mesmo do paint) e 4 px de folga na borda.
+    return math.max(_margemEsquerdaPadrao, rotulo.width + 7 + 4);
+  }
+
+  static const _estiloEixoY = TextStyle(
+    fontSize: 9,
+    color: AppColors.textMuted,
+  );
 
   final List<double?> values;
   final List<String> labels;
   final List<String?> feriados;
   final Color color;
+  final String Function(double)? formatarEixoY;
 
   _LineChartPainter({
     required this.values,
     required this.labels,
     required this.feriados,
     required this.color,
+    this.formatarEixoY,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    const left = margemEsquerda;
+    final left = margemEsquerdaPara(values, formatarEixoY);
     const right = margemDireita;
     const top = 18.0;
     const bottom = 34.0;
@@ -3349,11 +3404,10 @@ class _LineChartPainter extends CustomPainter {
       if (tudoZero && i < yLabels.length - 1) continue;
       final painter = TextPainter(
         text: TextSpan(
-          text: yLabels[i].toStringAsFixed(0),
-          style: const TextStyle(
-            fontSize: 9,
-            color: AppColors.textMuted,
-          ),
+          text: formatarEixoY?.call(yLabels[i]) ??
+              yLabels[i].toStringAsFixed(0),
+          // O mesmo estilo usado para medir a margem: a medida bate com o desenho.
+          style: _estiloEixoY,
         ),
         textDirection: TextDirection.ltr,
       )..layout();
@@ -3371,7 +3425,8 @@ class _LineChartPainter extends CustomPainter {
     return oldDelegate.values != values ||
         oldDelegate.color != color ||
         oldDelegate.labels != labels ||
-        oldDelegate.feriados != feriados;
+        oldDelegate.feriados != feriados ||
+        oldDelegate.formatarEixoY != formatarEixoY;
   }
 }
 
