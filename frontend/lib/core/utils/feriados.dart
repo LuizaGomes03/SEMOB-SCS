@@ -65,9 +65,12 @@ String incluiFeriados(List<Feriado> feriados) =>
 String _doisDigitos(int n) => n.toString().padLeft(2, '0');
 
 /// Os tipos de dia do filtro ?dias= da API. [valorApi] é o texto que vai na URL.
+///
+/// Os três dividem o calendário sem sobra nem repetição: todo dia é de um tipo
+/// só. A API também aceita 'sexta', mas o app não usa: a sexta era um pedaço do
+/// dia útil, e misturá-la com os outros fazia um dia caber em dois filtros.
 enum TipoDia {
   util('util'),
-  sexta('sexta'),
   sabado('sabado'),
   domingoFeriado('domingo_feriado');
 
@@ -78,12 +81,8 @@ enum TipoDia {
 
 /// Se [dia] entra no filtro [tipo], com as mesmas regras do backend:
 /// - util: segunda a sexta, exceto feriados;
-/// - sexta: sextas, exceto feriados;
 /// - sabado: sábados, exceto feriados;
 /// - domingoFeriado: todo domingo e todo feriado, mesmo em dia de semana.
-///
-/// Devolve bool, e não "o tipo do dia", porque um dia pode estar em dois tipos:
-/// uma sexta comum é dia útil e também sexta.
 ///
 /// weekday do Dart: 1 = segunda ... 7 = domingo (DateTime.monday ... sunday).
 /// O $dayOfWeek do Mongo, usado no backend, é diferente: 1 = domingo ...
@@ -95,7 +94,6 @@ bool diaEhDoTipo(DateTime dia, TipoDia tipo) {
 
   return switch (tipo) {
     TipoDia.util => !ehFeriado && d.weekday <= DateTime.friday,
-    TipoDia.sexta => !ehFeriado && d.weekday == DateTime.friday,
     TipoDia.sabado => !ehFeriado && d.weekday == DateTime.saturday,
     TipoDia.domingoFeriado => ehFeriado || d.weekday == DateTime.sunday,
   };

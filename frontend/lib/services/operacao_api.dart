@@ -115,9 +115,10 @@ class OperacaoApi {
         .toList();
   }
 
-  // dias, em todas as rotas que aceitam: 'util', 'sexta', 'sabado' ou
-  // 'domingo_feriado' (TipoDia.valorApi). null: todos os dias. Vai com "?dias"
-  // no mapa para a chave nem aparecer na URL quando for null: a API trata
+  // dias, em todas as rotas que aceitam: 'util', 'sabado' ou 'domingo_feriado'
+  // (TipoDia.valorApi). A API também aceita 'sexta', que o app não usa.
+  // null: todos os dias. Vai com "?dias" no mapa para a chave nem aparecer na
+  // URL quando for null: a API trata
   // "sem dias" como todos os dias, mas recusa (400) um valor vazio ou inválido.
 
   /// comparacao: 'anterior', 'semana_anterior' ou 'mes_anterior'.

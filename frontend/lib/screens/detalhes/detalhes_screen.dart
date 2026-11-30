@@ -15,6 +15,7 @@ import '../../models/indicadores.dart';
 import '../../models/por_hora.dart';
 import '../../models/por_linha.dart';
 import '../../models/relatorio_item.dart';
+import '../../models/saldo.dart';
 import '../../models/viagem_nao_cumprida.dart';
 import '../../services/operacao_api.dart';
 import '../../widgets/common/erro_carregamento.dart';
@@ -433,6 +434,21 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
           ),
           const SizedBox(height: 20),
         ],
+        // Saldo não existe por linha. No financeiro hoje não há escolha de linha,
+        // mas a regra fica escrita aqui para não depender disso.
+        if (type == InvestigationType.financeiro &&
+            _linhaEscolhida == null) ...[
+          // Só o período na key: a rota ignora o filtro de dia, então trocar o
+          // filtro não precisa buscar de novo (só muda o aviso, que vem por
+          // parâmetro).
+          _SaldoCreditosSection(
+            key: ValueKey(('saldo', _periodo)),
+            api: widget.api,
+            periodo: _periodo,
+            filtroDiaAtivo: _tipoDia != null,
+          ),
+          const SizedBox(height: 20),
+        ],
         if (type == InvestigationType.pagantes ||
             type == InvestigationType.gratuidades)
           ...[
@@ -462,28 +478,24 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
   // (core/utils), e as palavras são decisão de interface desta tela.
   static String _rotuloBotaoDia(TipoDia tipo) => switch (tipo) {
         TipoDia.util => 'Dia útil',
-        TipoDia.sexta => 'Sexta-feira',
         TipoDia.sabado => 'Sábado',
         TipoDia.domingoFeriado => 'Domingo e feriado',
       };
 
   static IconData _iconeDia(TipoDia tipo) => switch (tipo) {
         TipoDia.util => Icons.work_outline, // pasta de trabalho
-        TipoDia.sexta => Icons.event_outlined, // um dia marcado na folhinha
         TipoDia.sabado => Icons.weekend_outlined, // sofá
         TipoDia.domingoFeriado => Icons.celebration_outlined, // festa
       };
 
   static String _rotuloFiltroDia(TipoDia tipo) => switch (tipo) {
         TipoDia.util => 'só dias úteis',
-        TipoDia.sexta => 'só sextas-feiras',
         TipoDia.sabado => 'só sábados',
         TipoDia.domingoFeriado => 'só domingos e feriados',
       };
 
   static String _nenhumDia(TipoDia tipo) => switch (tipo) {
         TipoDia.util => 'Nenhum dia do período é dia útil.',
-        TipoDia.sexta => 'Nenhum dia do período é sexta-feira.',
         TipoDia.sabado => 'Nenhum dia do período é sábado.',
         TipoDia.domingoFeriado => 'Nenhum dia do período é domingo ou feriado.',
       };
@@ -1405,6 +1417,12 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
     final (:texto, :barra) = _resumoDaLinha(linha, totais, type);
     final escolhida = linha.linha == _linhaEscolhida;
 
+    // Só em viagens e só quando houver: é o número que a SEMOB mandou, sem
+    // regra de gravidade, por isso texto pequeno e cinza, sem ícone de alerta.
+    final naoCumpridas = type == InvestigationType.viagens
+        ? linha.naoCumpridas
+        : 0;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
       decoration: BoxDecoration(
@@ -1436,13 +1454,30 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
                   color: AppColors.textPrimary,
                 ),
               ),
-              Text(
-                texto,
-                style: TextStyle(
-                  fontWeight: barra == null ? FontWeight.w400 : FontWeight.w800,
-                  color: barra == null
-                      ? AppColors.textSecondary
-                      : AppColors.textPrimary,
+              // Text.rich: o resumo e as não cumpridas ficam juntos, do lado
+              // direito, cada parte com o seu estilo.
+              Text.rich(
+                TextSpan(
+                  text: texto,
+                  style: TextStyle(
+                    fontWeight:
+                        barra == null ? FontWeight.w400 : FontWeight.w800,
+                    color: barra == null
+                        ? AppColors.textSecondary
+                        : AppColors.textPrimary,
+                  ),
+                  children: [
+                    if (naoCumpridas > 0)
+                      TextSpan(
+                        text: ' · ${Formatters.number(naoCumpridas)} '
+                            '${naoCumpridas == 1 ? 'não cumprida' : 'não cumpridas'}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w400,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ],
@@ -1515,6 +1550,268 @@ class _DetalhesScreenState extends State<DetalhesScreen> {
               'Compare a arrecadação ao longo do período operacional.',
         );
     }
+  }
+}
+
+/// Saldo de créditos do período: foto do fim do dia, não uma soma.
+class _SaldoCreditosSection extends StatefulWidget {
+  final OperacaoApi api;
+  final PeriodoConsulta periodo;
+
+  /// A tela tem um filtro de tipo de dia ligado. A rota de saldo não aceita o
+  /// filtro, então o bloco avisa que considera todos os dias do período.
+  final bool filtroDiaAtivo;
+
+  const _SaldoCreditosSection({
+    super.key,
+    required this.api,
+    required this.periodo,
+    required this.filtroDiaAtivo,
+  });
+
+  @override
+  State<_SaldoCreditosSection> createState() => _SaldoCreditosSectionState();
+}
+
+class _SaldoCreditosSectionState extends State<_SaldoCreditosSection> {
+  Saldo? _saldo;
+  bool _carregando = true;
+  String? _erro;
+
+  /// Mesmo controle das outras seções: resposta com número menor é velha. A
+  /// key com o período já recria a seção quando ele muda; isto cobre um
+  /// "Tentar novamente" clicado com outra busca ainda a caminho.
+  int _busca = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _buscar();
+  }
+
+  Future<void> _buscar() async {
+    final busca = ++_busca;
+
+    try {
+      final resposta = await widget.api.saldo(
+        dataInicio: widget.periodo.inicio,
+        dataFim: widget.periodo.fim,
+      );
+      if (!mounted || busca != _busca) return;
+
+      setState(() {
+        _saldo = resposta;
+        _carregando = false;
+      });
+    } catch (e) {
+      if (!mounted || busca != _busca) return;
+
+      setState(() {
+        _erro = e.toString();
+        _carregando = false;
+      });
+    }
+  }
+
+  void _tentarDeNovo() {
+    setState(() {
+      _erro = null;
+      _carregando = true;
+    });
+    _buscar();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE1E6EF)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Saldo de créditos',
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 16),
+          ..._buildCorpo(),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildCorpo() {
+    if (_carregando) {
+      return const [
+        Padding(
+          padding: EdgeInsets.symmetric(vertical: 40),
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      ];
+    }
+    if (_erro != null) {
+      return [
+        ErroCarregamento(mensagem: _erro!, onTentarNovamente: _tentarDeNovo),
+      ];
+    }
+
+    final saldo = _saldo!;
+    final dataFinal = saldo.dataSaldoFinal;
+    final variacao = saldo.variacao;
+
+    // O saldo final é do último dia COM registro: se o período termina num dia
+    // sem dado, ele vem de antes, e o texto diz isso.
+    final String notaFinal;
+    if (saldo.saldoFinal == null || dataFinal == null) {
+      notaFinal = 'Não há registro de saldo até o fim do período.';
+    } else if (dataFinal.isBefore(widget.periodo.fim)) {
+      notaFinal = 'Fim do dia ${Formatters.date(dataFinal)}, o último com '
+          'registro no período.';
+    } else {
+      notaFinal = 'Fim do dia ${Formatters.date(dataFinal)}.';
+    }
+
+    return [
+      if (widget.filtroDiaAtivo) ...[
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: AppColors.infoBg,
+            borderRadius: BorderRadius.circular(9),
+          ),
+          child: const Text(
+            'O filtro por tipo de dia não se aplica ao saldo: ele considera '
+            'todos os dias do período.',
+            style: TextStyle(fontSize: 13, color: AppColors.textPrimary),
+          ),
+        ),
+        const SizedBox(height: 14),
+      ],
+      LayoutBuilder(
+        builder: (context, constraints) {
+          const espaco = 10.0;
+          // Duas colunas onde couber; no celular, um bloco embaixo do outro.
+          final largura = constraints.maxWidth >= 600
+              ? (constraints.maxWidth - espaco) / 2
+              : constraints.maxWidth;
+
+          return Wrap(
+            spacing: espaco,
+            runSpacing: espaco,
+            children: [
+              SizedBox(
+                width: largura,
+                child: _bloco('Saldo final', _reais(saldo.saldoFinal), notaFinal),
+              ),
+              SizedBox(
+                width: largura,
+                child: _bloco(
+                  'Saldo inicial',
+                  _reais(saldo.saldoInicial),
+                  // Os registros de saldo começam em 15/07/2026: um período
+                  // que começa nesse dia ou antes não tem "dia anterior".
+                  saldo.saldoInicial == null
+                      ? 'Não há registro de saldo antes do início do período '
+                          '(os registros começam em 15/07/2026).'
+                      // "Último registro", e não "dia anterior": a rota pega o
+                      // último dia com saldo antes do início, que pode ser
+                      // mais antigo se faltar algum dia na base.
+                      : 'Último registro antes do início do período.',
+                ),
+              ),
+              SizedBox(
+                width: largura,
+                child: _bloco(
+                  'Variação no período',
+                  _variacao(variacao),
+                  variacao == null
+                      ? 'Sem o saldo inicial, não há com o que comparar.'
+                      : 'Saldo final menos o saldo inicial.',
+                ),
+              ),
+              SizedBox(
+                width: largura,
+                child: _bloco(
+                  'Créditos transferidos',
+                  Formatters.currency(saldo.creditosTransferidos),
+                  'Soma dos dias do período.',
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+      const SizedBox(height: 10),
+      const Text(
+        'O saldo é uma foto do fim do dia e não se soma de um dia para o outro. '
+        'Por isso o período mostra o saldo do primeiro e do último dia, e não um '
+        'total.',
+        style: TextStyle(
+          fontSize: 12,
+          height: 1.45,
+          color: AppColors.textSecondary,
+        ),
+      ),
+    ];
+  }
+
+  String _reais(num? valor) => valor == null ? '—' : Formatters.currency(valor);
+
+  /// Com sinal de + na alta (o formatador de moeda só põe o de −).
+  String _variacao(num? valor) {
+    if (valor == null) return '—';
+    final texto = Formatters.currency(valor);
+    return valor > 0 ? '+$texto' : texto;
+  }
+
+  Widget _bloco(String nome, String valor, String nota) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE1E6EF)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            nome,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            valor,
+            style: const TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w900,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            nota,
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
