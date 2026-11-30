@@ -33,11 +33,6 @@ class ConfiguracoesScreen extends StatefulWidget {
 }
 
 class _ConfiguracoesScreenState extends State<ConfiguracoesScreen> {
-  bool _excludeWeekends = true;
-  bool _onlyAnomalies = false;
-  bool _autoRefresh = false;
-  String _selectedLine = 'Todas as linhas';
-
   void _handleLogout() {
     showDialog(
       context: context,
@@ -315,90 +310,11 @@ class _ConfiguracoesScreenState extends State<ConfiguracoesScreen> {
                     ),
                     const SizedBox(height: 20),
 
-                    // 2. CARD: Filtros da Operação
-                    _section(
-                      title: 'Filtros da Operação',
-                      icon: Icons.tune_rounded,
-                      children: [
-                        DropdownButtonFormField<String>(
-                          initialValue: _selectedLine,
-                          decoration: const InputDecoration(
-                            labelText: 'Linha Padrão de Análise',
-                            prefixIcon: Icon(Icons.directions_bus_outlined),
-                            border: OutlineInputBorder(),
-                          ),
-                          items: const [
-                            DropdownMenuItem(
-                              value: 'Todas as linhas',
-                              child: Text('Todas as linhas'),
-                            ),
-                            DropdownMenuItem(
-                              value: 'Linha 01',
-                              child: Text('Linha 01 - Circular Centro'),
-                            ),
-                            DropdownMenuItem(
-                              value: 'Linha 02',
-                              child: Text('Linha 02 - Bairro Fundação'),
-                            ),
-                            DropdownMenuItem(
-                              value: 'Linha 03',
-                              child: Text('Linha 03 - Bairro Mauá'),
-                            ),
-                          ],
-                          onChanged: (value) {
-                            if (value != null) {
-                              setState(() => _selectedLine = value);
-                            }
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        SwitchListTile.adaptive(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('Excluir finais de semana'),
-                          subtitle: const Text(
-                            'Considerar somente dias úteis nos indicadores principais.',
-                          ),
-                          value: _excludeWeekends,
-                          onChanged: (value) {
-                            setState(() => _excludeWeekends = value);
-                          },
-                        ),
-                        SwitchListTile.adaptive(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('Mostrar somente anomalias'),
-                          subtitle: const Text(
-                            'Destacar prioritariamente registros que exigem fiscalização.',
-                          ),
-                          value: _onlyAnomalies,
-                          onChanged: (value) {
-                            setState(() => _onlyAnomalies = value);
-                          },
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
+                    // Os cards "Filtros da Operação" e "Atualização e
+                    // Sincronização" saíram: os controles deles não tinham efeito
+                    // nenhum no app (nem eram salvos).
 
-                    // 3. CARD: Atualização e Sincronização
-                    _section(
-                      title: 'Atualização e Sincronização',
-                      icon: Icons.sync_rounded,
-                      children: [
-                        SwitchListTile.adaptive(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('Atualização automática contínua'),
-                          subtitle: const Text(
-                            'Buscar novos dados da operação periodicamente em segundo plano.',
-                          ),
-                          value: _autoRefresh,
-                          onChanged: (value) {
-                            setState(() => _autoRefresh = value);
-                          },
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-
-                    // 4. CARD: Acessibilidade e Inclusão Digital
+                    // 2. CARD: Acessibilidade e Inclusão Digital
                     _section(
                       title: 'Acessibilidade e Inclusão Digital',
                       icon: Icons.accessibility_new_rounded,

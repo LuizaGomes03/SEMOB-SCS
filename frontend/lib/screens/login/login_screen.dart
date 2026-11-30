@@ -69,53 +69,6 @@ class _LoginScreenState extends State<LoginScreen> {
     });
   }
 
-  void _showForgotPasswordDialog() {
-    final forgotController = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Recuperação de Acesso Institucional'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Informe seu e-mail funcional cadastrado junto à SEMOB-SCS para receber o link seguro de redefinição de credenciais.',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: forgotController,
-              decoration: const InputDecoration(
-                labelText: 'E-mail Funcional',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.email_outlined),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Instruções enviadas para a sua caixa de entrada institucional.'),
-                  backgroundColor: AppColors.success,
-                ),
-              );
-            },
-            child: const Text('Enviar'),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final isDesktop = Breakpoints.isDesktop(context);
@@ -347,21 +300,9 @@ class _LoginScreenState extends State<LoginScreen> {
               return null;
             },
           ),
-          const SizedBox(height: 10),
-
-          // Esqueci minha senha
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: _showForgotPasswordDialog,
-              style: TextButton.styleFrom(
-                padding: EdgeInsets.zero,
-                foregroundColor: AppColors.primary,
-              ),
-              child: const Text('Esqueci minha senha', style: TextStyle(fontSize: 12)),
-            ),
-          ),
-          const SizedBox(height: 14),
+          // O espaço do antigo "Esqueci minha senha" (removido: o sistema não
+          // tem recuperação de senha) vira só respiro antes do botão.
+          const SizedBox(height: 24),
 
           // Botão Entrar
           ElevatedButton(
