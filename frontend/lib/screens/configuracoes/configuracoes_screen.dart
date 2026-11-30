@@ -364,23 +364,35 @@ class _ConfiguracoesScreenState extends State<ConfiguracoesScreen> {
                           ],
                         ),
                         const Divider(height: 20, color: AppColors.border),
-                        SwitchListTile.adaptive(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('Modo de Alto Contraste'),
-                          subtitle: const Text(
-                            'Aplica fundo escuro e tipografia com contraste reforçado.',
+                        // O ListTile pinta o fundo e o efeito de toque no
+                        // Material mais próximo acima dele. Sem este, esse
+                        // Material ficava por baixo do fundo branco do card, e o
+                        // efeito sumia atrás dele (o Flutter avisa no console).
+                        // Transparente: não desenha nada, então o visual não muda.
+                        Material(
+                          type: MaterialType.transparency,
+                          child: Column(
+                            children: [
+                              SwitchListTile.adaptive(
+                                contentPadding: EdgeInsets.zero,
+                                title: const Text('Modo de Alto Contraste'),
+                                subtitle: const Text(
+                                  'Aplica fundo escuro e tipografia com contraste reforçado.',
+                                ),
+                                value: widget.isHighContrast,
+                                onChanged: (_) => widget.onToggleHighContrast(),
+                              ),
+                              SwitchListTile.adaptive(
+                                contentPadding: EdgeInsets.zero,
+                                title: const Text('Foco Visual Aprimorado'),
+                                subtitle: const Text(
+                                  'Contornos destacados para melhor acessibilidade por teclado.',
+                                ),
+                                value: widget.isEnhancedFocus,
+                                onChanged: (_) => widget.onToggleEnhancedFocus(),
+                              ),
+                            ],
                           ),
-                          value: widget.isHighContrast,
-                          onChanged: (_) => widget.onToggleHighContrast(),
-                        ),
-                        SwitchListTile.adaptive(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('Foco Visual Aprimorado'),
-                          subtitle: const Text(
-                            'Contornos destacados para melhor acessibilidade por teclado.',
-                          ),
-                          value: widget.isEnhancedFocus,
-                          onChanged: (_) => widget.onToggleEnhancedFocus(),
                         ),
                       ],
                     ),
