@@ -25,8 +25,6 @@ SEMOB-SCS/
 └── frontend/   App Flutter
 ```
 
-Dentro de `frontend/` ainda existe um app React/Vite antigo (`src/`, `index.html`, `package.json`, `vite.config.js`). Ele não é o app oficial e não é usado.
-
 ## Back-end
 
 ```bash
