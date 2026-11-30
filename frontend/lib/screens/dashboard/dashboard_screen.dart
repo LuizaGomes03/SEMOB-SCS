@@ -12,7 +12,6 @@ import '../../widgets/common/erro_carregamento.dart';
 import '../detalhes/detalhes_screen.dart';
 
 // Cores de estado. Ficam aqui até existirem em AppColors.
-const _kAlertaBorda = Color(0xFFE5484D);
 const _kPositivo = Color(0xFF1E7B34);
 const _kNegativo = Color(0xFFC62828);
 
@@ -38,17 +37,6 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   late Future<Indicadores> _indicadores;
-
-  /// Limite de variação (em %, valor absoluto) a partir do qual o indicador
-  /// é tratado como anomalia. Provisório: o ideal é a API devolver a regra
-  /// (ou a faixa esperada) e este mapa deixar de existir.
-  static const Map<InvestigationType, double> _limiaresAnomalia = {
-    InvestigationType.quilometragem: 3.0,
-    InvestigationType.viagens: 3.0,
-    InvestigationType.pagantes: 5.0,
-    InvestigationType.gratuidades: 8.0,
-    InvestigationType.financeiro: 5.0,
-  };
 
   /// Abaixo desta altura o card fica apertado demais; aí a tela volta a rolar
   /// (só acontece no celular ou em janelas muito baixas).
@@ -97,51 +85,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   // ================================================================
-  // REGRA DE ANOMALIA
-  // ================================================================
-
-  _DashboardKpi _kpi({
-    required String title,
-    required String valor,
-    required String detalhe,
-    String? unidade,
-    required double? variacao,
-    required bool semDados,
-    required IconData icon,
-    required InvestigationType type,
-    List<double>? serie,
-  }) {
-    final limiar = _limiaresAnomalia[type];
-    final isAnomaly =
-        !semDados &&
-        variacao != null &&
-        limiar != null &&
-        variacao.abs() >= limiar;
-
-    String? mensagem;
-    if (isAnomaly) {
-      final sentido = variacao < 0 ? 'Queda' : 'Alta';
-      mensagem = '$sentido fora do esperado (limite ±${_pct(limiar)})';
-    }
-
-    return _DashboardKpi(
-      title: title,
-      valor: valor,
-      detalhe: detalhe,
-      unidade: unidade,
-      variacao: variacao,
-      semDados: semDados,
-      icon: icon,
-      type: type,
-      serie: serie,
-      isAnomaly: isAnomaly,
-      anomalyMessage: mensagem,
-    );
-  }
-
-  String _pct(double v) => '${v.toStringAsFixed(1).replaceAll('.', ',')}%';
-
-  // ================================================================
   // CONTEÚDO
   // ================================================================
 
@@ -149,8 +92,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final variacao =
         dados.comparacao?.variacaoPercentual ?? const <String, double?>{};
 
-    final cards = [
-      _kpi(
+    final cards = <_DashboardKpi>[
+      _DashboardKpi(
         title: 'Quilometragem',
         valor: Formatters.number(dados.quilometragem),
         unidade: 'km',
@@ -160,7 +103,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         icon: Icons.route,
         type: InvestigationType.quilometragem,
       ),
-      _kpi(
+      _DashboardKpi(
         title: 'Viagens',
         valor: Formatters.number(dados.viagens),
         detalhe:
@@ -170,7 +113,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         icon: Icons.directions_bus,
         type: InvestigationType.viagens,
       ),
-      _kpi(
+      _DashboardKpi(
         title: 'Passageiros Pagantes',
         valor: Formatters.number(dados.passageirosPagantes),
         detalhe: 'passageiros',
@@ -179,7 +122,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         icon: Icons.people,
         type: InvestigationType.pagantes,
       ),
-      _kpi(
+      _DashboardKpi(
         title: 'Gratuidades',
         valor: Formatters.number(dados.passageirosNaoPagantes),
         detalhe: 'passageiros não pagantes',
@@ -187,8 +130,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
         semDados: dados.diasPassageiros == 0,
         icon: Icons.card_membership,
         type: InvestigationType.gratuidades,
+        // Em São Caetano do Sul os estudantes não pagam passagem: mais
+        // gratuidades não é bom nem ruim, então a variação não leva cor.
+        variacaoNeutra: true,
       ),
-      _kpi(
+      _DashboardKpi(
         title: 'Financeiro',
         valor: Formatters.currency(dados.creditosVendidos),
         detalhe:
@@ -374,9 +320,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     required double altura,
     required double largura,
   }) {
-    final anomalia = item.isAnomaly;
     final variacao = item.semDados ? null : item.variacao;
-    final serie = item.semDados ? null : item.serie;
 
     // Em telas de TV, os cards crescem e a tipografia acompanha a distância
     // de visualização, sem deixar os conteúdos concentrados no canto.
@@ -393,16 +337,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // ele fala do número do cartão, não da variação.
     final avisos = [?avisoPeriodo, if (variacao != null) ?avisoComparacao];
 
-    // Variação: verde quando positiva, vermelha quando negativa.
-    final corVariacao = variacao == null
+    // Variação: verde quando positiva, vermelha quando negativa. Num indicador
+    // neutro (gratuidades), cinza nos dois sentidos: a seta já diz se subiu.
+    final corVariacao = variacao == null || item.variacaoNeutra
         ? AppColors.textMuted
         : _corVariacao(variacao);
 
     return Semantics(
       button: true,
-      label: anomalia
-          ? '${item.title}: anomalia. ${item.anomalyMessage ?? ''}'
-          : item.title,
+      // O leitor de tela lê o mesmo que o cartão mostra. Sem isto, ele leria só
+      // o título, e quem não enxerga a tela perderia o número.
+      label: _textoLeitorDeTela(item, variacao, rotuloComparacao, avisos),
+      // excludeSemantics: os Texts de dentro não são lidos de novo, um por um,
+      // depois do label (o valor e a unidade saíam picados).
+      excludeSemantics: true,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -510,21 +458,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 else
                   Expanded(child: _avisoDoCard(avisos.join('. '), avisoSize)),
 
-                // Minigráfico opcional (precisa de série diária vinda da API).
-                if (serie != null && serie.length > 1) ...[
-                  SizedBox(
-                    height: (altura * 0.14).clamp(28.0, 56.0),
-                    width: double.infinity,
-                    child: CustomPaint(
-                      painter: _SparklinePainter(
-                        valores: serie,
-                        destacarUltimo: anomalia,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                ],
-
                 // Rodapé: variação em destaque vs. período de comparação.
                 if (variacao != null)
                   FittedBox(
@@ -599,6 +532,37 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  /// "Quilometragem, 70.241 km, queda de 4,0% em relação a 01/09 – 07/09".
+  /// Mesmos números e mesma formatação do cartão, em frase.
+  String _textoLeitorDeTela(
+    _DashboardKpi item,
+    double? variacao,
+    String rotuloComparacao,
+    List<String> avisos,
+  ) {
+    if (item.semDados) return '${item.title}, sem dados neste período';
+
+    final valor = item.unidade == null
+        ? item.valor
+        : '${item.valor} ${item.unidade}';
+    final partes = [item.title, valor];
+
+    if (variacao != null) {
+      // "vs. 01/09 – 07/09" no cartão vira "em relação a 01/09 – 07/09".
+      final periodo = rotuloComparacao.replaceFirst('vs. ', 'em relação a ');
+      final pct = Formatters.percentage(variacao.abs(), showSign: false);
+      partes.add(
+        variacao == 0
+            ? 'sem variação $periodo'
+            : '${variacao > 0 ? 'alta' : 'queda'} de $pct $periodo',
+      );
+    }
+
+    // O aviso de feriado também aparece no cartão; como o excludeSemantics
+    // esconde os textos de dentro, ele precisa estar aqui para ser lido.
+    return [partes.join(', '), ...avisos].join('. ');
+  }
+
   /// Verde quando a variação é positiva, vermelho quando é negativa.
   Color _corVariacao(double v) {
     if (v == 0) return AppColors.textMuted;
@@ -625,61 +589,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
 }
 
 // ==================================================================
-// COMPONENTES DO CARD
-// ==================================================================
-
-class _SparklinePainter extends CustomPainter {
-  final List<double> valores;
-  final bool destacarUltimo;
-
-  _SparklinePainter({required this.valores, required this.destacarUltimo});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    var minV = valores.first;
-    var maxV = valores.first;
-    for (final v in valores) {
-      if (v < minV) minV = v;
-      if (v > maxV) maxV = v;
-    }
-    final amplitude = (maxV - minV) == 0 ? 1.0 : (maxV - minV);
-    const margem = 4.0;
-    final altura = size.height - margem * 2;
-    final passo = size.width / (valores.length - 1);
-
-    Offset ponto(int i) => Offset(
-      i * passo,
-      margem + altura - ((valores[i] - minV) / amplitude) * altura,
-    );
-
-    final path = Path()..moveTo(ponto(0).dx, ponto(0).dy);
-    for (var i = 1; i < valores.length; i++) {
-      final p = ponto(i);
-      path.lineTo(p.dx, p.dy);
-    }
-
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = AppColors.textMuted
-        ..strokeWidth = 2
-        ..style = PaintingStyle.stroke
-        ..strokeJoin = StrokeJoin.round,
-    );
-
-    canvas.drawCircle(
-      ponto(valores.length - 1),
-      4,
-      Paint()..color = destacarUltimo ? _kAlertaBorda : AppColors.primary,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _SparklinePainter old) =>
-      old.valores != valores || old.destacarUltimo != destacarUltimo;
-}
-
-// ==================================================================
 // MODELO INTERNO DO CARD
 // ==================================================================
 
@@ -693,11 +602,9 @@ class _DashboardKpi {
   final IconData icon;
   final InvestigationType type;
 
-  /// Série diária do período para o minigráfico. Opcional.
-  final List<double>? serie;
-
-  final bool isAnomaly;
-  final String? anomalyMessage;
+  /// true: a variação aparece em cor neutra, sem verde nem vermelho, porque
+  /// subir ou descer não é bom nem ruim para este indicador.
+  final bool variacaoNeutra;
 
   const _DashboardKpi({
     required this.title,
@@ -708,8 +615,6 @@ class _DashboardKpi {
     required this.semDados,
     required this.icon,
     required this.type,
-    this.serie,
-    this.isAnomaly = false,
-    this.anomalyMessage,
+    this.variacaoNeutra = false,
   });
 }

@@ -158,6 +158,27 @@ class _SemobAppState extends State<SemobApp> {
         : 'Dados de referência: ${_formatDate(data)}';
   }
 
+  /// Texto do selo do topo: a data de referência e, quando o período tem mais
+  /// de um dia, o período também ("· Semana: 08/09 – 14/09"). Vem do mesmo
+  /// _periodoConsulta que vai para a API, então o texto bate com os números.
+  /// O relatório usa só _dataReferenciaLabel: ele já mostra o período à parte.
+  String _textoSelo() {
+    final data = _ultimaData;
+    if (data == null) return _dataReferenciaLabel();
+
+    final periodo = _periodoConsulta(data);
+    if (periodo.inicio == periodo.fim) return _dataReferenciaLabel();
+
+    final intervalo = '${_formatDate(periodo.inicio)} – ${_formatDate(periodo.fim)}';
+    final nome = switch (_selectedPeriod) {
+      'semana' => 'Semana: ',
+      'mes' || 'mês' => 'Mês: ',
+      // Personalizado: o intervalo sozinho já diz o que é.
+      _ => '',
+    };
+    return '${_dataReferenciaLabel()} · $nome$intervalo';
+  }
+
   InvestigationType? _selectedInvestigationType;
 
   double _textScale = 1.0;
@@ -458,12 +479,16 @@ class _SemobAppState extends State<SemobApp> {
                     color: AppColors.primary,
                   ),
                   const SizedBox(width: 7),
-                  Text(
-                    _dataReferenciaLabel(),
-                    style: TextStyle(
-                      fontSize: fonte,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
+                  // Flexible: com o período junto, o texto pode não caber numa
+                  // linha no celular. Assim ele quebra em vez de estourar.
+                  Flexible(
+                    child: Text(
+                      _textoSelo(),
+                      style: TextStyle(
+                        fontSize: fonte,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
                   ),
                 ],
